@@ -1,0 +1,45 @@
+Source (singleTransaction.json),Target (sample_create.json),Notes
+transaction.date,Invoice.TxnDate,Direct mapping
+transaction.homeAmount,Invoice.TotalAmt,Direct mapping
+transaction.dueDate,Invoice.DueDate,Direct mapping
+transaction.referenceNumber,Invoice.DocNumber,Direct mapping
+transaction.balance,Invoice.Balance,Direct mapping
+transaction.email,Invoice.BillEmail.Address,Direct mapping
+transaction.metadata.auditDateTime,Invoice.MetaData.CreateTime,Direct mapping
+transaction.metadata.modified,Invoice.MetaData.LastUpdatedTime,Direct mapping
+transaction.id,Invoice.Id,Direct mapping
+transaction.lines,Invoice.Line,Each line item in transaction
+line.homeAmount,LineItem.Amount,Mapped for each line
+line.description,LineItem.Description,Mapped for each line
+line.id,LineItem.Id,Mapped for each line
+line.homeAmount,LineItem.SalesItemLineDetail.UnitPrice,Mapped for each line
+line.id,LineItem.SalesItemLineDetail.ItemRef.value,Mapped for each line
+Invoice.domain,"QBO",Hardcoded value
+Invoice.PrintStatus,"NeedToPrint",Hardcoded value
+Invoice.SalesTermRef.value,"3",Hardcoded value
+Invoice.CustomerMemo.value,"Thank you for your business and have a great day!",Hardcoded value
+Invoice.ProjectRef.value,"39298045",Hardcoded value
+Invoice.Deposit,0,Hardcoded value
+Invoice.CustomerRef.name,"Customer Name",Hardcoded value
+Invoice.CustomerRef.value,"24",Hardcoded value
+Invoice.TxnTaxDetail.TxnTaxCodeRef.value,"2",Hardcoded value
+Invoice.TxnTaxDetail.TotalTax,26.82,Hardcoded value
+Invoice.TxnTaxDetail.TaxLine,List containing one TaxLine,Hardcoded value
+Invoice.TxnTaxDetail.TaxLine.Amount,26.82,Hardcoded value
+Invoice.TxnTaxDetail.TaxLine.TaxLineDetail.NetAmountTaxable,335.25,Hardcoded value
+Invoice.TxnTaxDetail.TaxLine.TaxLineDetail.TaxPercent,8,Hardcoded value
+Invoice.TxnTaxDetail.TaxLine.TaxLineDetail.TaxRateRef.value,"3",Hardcoded value
+Invoice.TxnTaxDetail.TaxLine.TaxLineDetail.PercentBased,true,Hardcoded value
+Invoice.SyncToken,"0",Hardcoded value
+Invoice.LinkedTxn,List containing one LinkedTxn,Hardcoded value
+Invoice.LinkedTxn.TxnId,"100",Hardcoded value
+Invoice.LinkedTxn.TxnType,"Estimate",Hardcoded value
+Invoice.ShipAddr,Hardcoded address,Hardcoded value
+Invoice.EmailStatus,"NotSet",Hardcoded value
+Invoice.BillAddr,Hardcoded address,Hardcoded value
+Invoice.CustomField,List containing one CustomField,Hardcoded value
+Invoice.CustomField.DefinitionId,"1",Hardcoded value
+Invoice.CustomField.StringValue,"102",Hardcoded value
+Invoice.CustomField.Type,"StringType",Hardcoded value
+Invoice.CustomField.Name,"Crew #",Hardcoded value
+time,"2015-07-24T10:48:27.082-07:00",Hardcoded value
