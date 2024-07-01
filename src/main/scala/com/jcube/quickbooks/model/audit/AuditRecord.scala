@@ -1,0 +1,211 @@
+package com.jcube.quickbooks.model.audit
+
+import io.circe.generic.semiauto.deriveDecoder
+import io.circe.{Decoder, HCursor, Json}
+
+import java.time.{LocalDate, ZonedDateTime}
+
+
+case class Metadata(
+                     auditId: String,
+                     createdByUserId: String,
+                     monolithTransactionChunked: Boolean,
+                     auditDateTime: String,
+                     created: String,
+                     modifiedByAppId: String,
+                     modified: String,
+                     clusterId: Int,
+                     createdByAppId: String,
+                     modifiedByUserId: String,
+                     csn: String
+                   )
+
+case class ExchangeRate(
+                         `type`: String,
+                         value: Double
+                       )
+
+case class Currency(
+                     currencyType: String,
+                     exchangeRate: ExchangeRate
+                   )
+
+case class ExternalTransactionReference(
+                                         sequence: Int,
+                                         externalTransactionStore: String,
+                                         externalTransactionId: String,
+                                         transactionId: String,
+                                         createDateTime: String
+                                       )
+
+case class JournalEntryInfo(
+                             isAdjusting: Boolean
+                           )
+
+case class OfxMatchInformation(
+                                ofxTransactionId: String,
+                                matchAmount: Double,
+                                matchMode: String
+                              )
+
+case class Line(
+                 homeAmount: Double,
+                 deferred: Boolean,
+                 homeCostAmount: Double,
+                 isModifiedInClosedPeriod: Boolean,
+                 remainingAmount: Double,
+                 customExtensionValues: List[String],
+                 otherAccountId: Option[String],
+                 inclusiveAmount: Double,
+                 currency: Currency,
+                 id: String,
+                 subTotalAmount: Double,
+                 amount: Double,
+                 netAmount: Double,
+                 costAmount: Double,
+                 clearState: Option[String],
+                 transactionId: String,
+                 specialTaxOpenBalance: Double,
+                 sequence: Int,
+                 accountId: String,
+                 ofxMatchInformation: Option[OfxMatchInformation],
+                 lineOrder: Int,
+                 userEnteredAmount: Double,
+                 userEnteredHomeAmount: Double,
+                 isInventoryCostingLine: Boolean,
+                 taxOverrideDeltaAmount: Double,
+                 lastModified: String,
+                 taxAmount: Double,
+                 isForexGainLossLine: Boolean,
+                 openBalance: Double
+               )
+
+case class Transaction(
+                        date: String,
+                        homeAmount: Double,
+                        homeCostAmount: Double,
+                        metadata: Metadata,
+                        addresses: List[String],
+                        customFields: List[String],
+                        tagIds: List[String],
+                        shippingInfo: Map[String, String],
+                        externalTransactionReferences: List[ExternalTransactionReference],
+                        `type`: String,
+                        isModifiedInClosedPeriod: Boolean,
+                        balance: Double,
+                        purchaseOrderInfo: Map[String, String],
+                        journalEntryInfo: JournalEntryInfo,
+                        currency: Currency,
+                        estimateInfo: Map[String, String],
+                        voided: Boolean,
+                        id: String,
+                        sourceEntityVersion: Int,
+                        lines: List[Line],
+                        merchantAccountServiceInfo: Map[String, Double],
+                        amount: Double,
+                        deliveryInfo: Map[String, String],
+                        netAmount: Double,
+                        approval: Map[String, String],
+                        active: Boolean,
+                        costAmount: Double,
+                        nonPostingTransactionInfo: Map[String, String],
+                        version: Int,
+                        accountId: String,
+                        companyId: String,
+                        customFieldValues: List[String],
+                        exceptionFlag: Boolean,
+                        lastModified: String,
+                        indirectTaxInfo: Map[String, Double],
+                        referenceNumber: String,
+                        dueDate:LocalDate,
+                        email: String,
+                        contactId: String
+                      )
+
+case class AdditionalInfo(
+                           firmId: String,
+                           firmName: String,
+                           rethink: Boolean,
+                           accountantName: String
+                         )
+
+object AdditionalInfo {
+  given decoder: Decoder[AdditionalInfo] = deriveDecoder
+}
+
+case class Entity(
+                   AGENT_ID: String,
+                   TX_TYPE_ID: String,
+                   LIST_TYPE_ID: String,
+                   USER_ID: String,
+                   TX_AMOUNT: String,
+                   TRANSACTION: Transaction,
+                   ADDITIONAL_INFO: Json,
+                   AUDIT_ID: String,
+                   CONTEXT_INFORMATION: Json,
+                   ACTION_TYPE_ID: String,
+                   ELEMENTID: String,
+                   TX_CURRENCY_TYPE: String,
+                   TX_DATE: String,
+                   op_type: String,
+                   AUDIT_DATE_TIME: String,
+                   TX_ACCOUNT: String,
+                   LAST_MODIFIED_UTC: String,
+                   COMPANY_ID: String,
+                   TX_NAME: String
+                 )
+
+case class What(
+                 defaultEventDescription: String,
+                 entity: Entity,
+                 entityType: String,
+                 eventType: String,
+                 extractedFields: Map[String, String],
+                 groupEventType: String,
+                 id: String,
+                 version: String,
+                 realmId: String,
+                 intuitTid: String,
+                 isGroup: Boolean,
+                 idempotenceKey: String,
+                 documentIsComplete: String
+               )
+
+case class When(
+                 createdDate: ZonedDateTime,
+                 updatedDate: ZonedDateTime
+               )
+
+case class Where(
+                  deviceId: String,
+                  ipAddress: String,
+                  userAgent: String
+                )
+
+case class Who(
+                userId: String,
+                accountant: Json
+              )
+
+case class AuditRecord(
+                        what: What,
+                        when: When,
+                        where: Where,
+                        who: Who
+                      )
+
+case class AuditRecords(logs: List[AuditRecord])
+
+object AuditRecords {
+
+  import cats.implicits.given
+  import io.circe.generic.auto.given
+
+  given decoder: Decoder[AuditRecords] =
+    (c: HCursor) => for {
+      logs <- c.downField("logs").as[List[Json]]
+      onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
+      auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
+    } yield AuditRecords(auditRecords)
+
+}
