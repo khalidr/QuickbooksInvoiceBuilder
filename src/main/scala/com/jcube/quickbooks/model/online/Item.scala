@@ -1,15 +1,19 @@
 package com.jcube.quickbooks.model.online
 
+import io.estatico.newtype.macros.newtype
+
 case class Item(
                  FullyQualifiedName: String,
-                 domain: String,
+                 //domain: String,
                  Name: String,
-                 SyncToken: String,
-                 sparse: Boolean,
-                 Active: Boolean,
+                 Active: Option[Boolean],
                  Type: String,
                  Id: String,
-                 MetaData: MetaData
+                // MetaData: MetaData
                )
 
-case class Root(Item: Item, time: String)
+case class ItemRecord(Item: Item, time: String)
+
+object ItemRecord {
+  @newtype case class ItemId(value: String)
+}

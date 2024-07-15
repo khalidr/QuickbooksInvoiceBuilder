@@ -1,7 +1,7 @@
 package com.jcube.quickbooks.model.online
 
 
-import io.circe.generic.semiauto.*
+import io.circe.generic.semiauto._
 
 import java.time.{LocalDate, ZonedDateTime}
 
@@ -62,8 +62,8 @@ case class LinkedTxn(
 
 case class Line(
                  //id: Option[String],
-                 //lineNum: Option[Int],
-                 //description: Option[String],
+                 lineNum: Option[Int],
+                 description: Option[String],
                  amount: Double,
                  detailType: DetailType,
                  salesItemLineDetail: SalesItemLineDetail,
@@ -71,12 +71,12 @@ case class Line(
                )
 
 case class SalesItemLineDetail(
-                                itemRef: ItemRef,
-                                unitPrice: Double,
-                                qty: Double,
-                                itemAccountRef: ItemAccountRef,
-                                taxCodeRef: TaxCodeRef,
-                                taxClassificationRef: TaxClassificationRef
+                                itemRef: Option[ItemRef],
+                                unitPrice: Option[Double],
+                                qty: Option[Double],
+                                itemAccountRef: Option[ItemAccountRef],
+                                taxCodeRef: Option[TaxCodeRef],
+                                taxClassificationRef: Option[TaxClassificationRef]
                               )
 
 case class ItemRef(
@@ -129,6 +129,15 @@ case class BillEmail(address: String)
 
 case class TaxExemptionRef()
 
-enum DetailType {
+/*enum DetailType {
   case SalesItemLineDetail
+}*/
+
+import enumeratum._
+sealed trait DetailType extends EnumEntry
+
+object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
+  case object SalesItemLineDetail extends DetailType
+
+  override def values: IndexedSeq[DetailType] = findValues
 }

@@ -1,5 +1,7 @@
 package com.jcube.quickbooks.model
 
+import io.estatico.newtype.macros.newtype
+
 import java.time.ZonedDateTime
 
 case class CurrencyRef(name: String, value: String)
@@ -22,4 +24,9 @@ case class Account(
  //                   SubAccount: Boolean
                   )
 
-case class AccountRoot(Account: Account, time: ZonedDateTime)
+case class AccountRecord(Account: Account, time: ZonedDateTime)
+
+
+object Account {
+  @newtype case class AccountId(value: String)
+}

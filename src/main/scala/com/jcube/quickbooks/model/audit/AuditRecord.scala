@@ -1,7 +1,9 @@
 package com.jcube.quickbooks.model.audit
 
-import io.circe.generic.semiauto.deriveDecoder
-import io.circe.{Decoder, HCursor, Json}
+import enumeratum._
+import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
+import io.circe.{Decoder, Encoder, HCursor, Json}
+import enumeratum._
 
 import java.time.{LocalDate, ZonedDateTime}
 
@@ -20,15 +22,30 @@ case class Metadata(
                      csn: String
                    )
 
+object Metadata {
+  implicit val decoder: Decoder[Metadata] = deriveDecoder
+  implicit val encoder: Encoder[Metadata] = deriveEncoder
+}
+
 case class ExchangeRate(
                          `type`: String,
                          value: Double
                        )
 
+object ExchangeRate {
+  implicit val decoder: Decoder[ExchangeRate] = deriveDecoder
+  implicit val encoder: Encoder[ExchangeRate] = deriveEncoder
+}
+
 case class Currency(
                      currencyType: String,
                      exchangeRate: ExchangeRate
                    )
+
+object Currency {
+  implicit val decoder: Decoder[Currency] = deriveDecoder
+  implicit val encoder: Encoder[Currency] = deriveEncoder
+}
 
 case class ExternalTransactionReference(
                                          sequence: Int,
@@ -47,6 +64,9 @@ case class OfxMatchInformation(
                                 matchAmount: Double,
                                 matchMode: String
                               )
+
+
+case class Rate(`type`: String, value: Double)
 
 case class Line(
                  homeAmount: Double,
@@ -67,8 +87,8 @@ case class Line(
                  transactionId: String,
                  specialTaxOpenBalance: Double,
                  sequence: Int,
-                 accountId: String,
-                 ofxMatchInformation: Option[OfxMatchInformation],
+                 accountId: Option[String],
+                 //ofxMatchInformation: Option[OfxMatchInformation],
                  lineOrder: Int,
                  userEnteredAmount: Double,
                  userEnteredHomeAmount: Double,
@@ -77,8 +97,20 @@ case class Line(
                  lastModified: String,
                  taxAmount: Double,
                  isForexGainLossLine: Boolean,
-                 openBalance: Double
+                 openBalance: Double,
+                 `type`: Option[TransactionLineType],
+                 productId: Option[String],
+                 quantity: Option[Double],
+                 rate: Option[Rate],
+                 detailType: Option[DetailType],
+                 itemRateType: Option[String],
+                 description: Option[String]
                )
+
+object Line {
+  /*implicit val decoder: Decoder[Line] = deriveDecoder
+  implicit val encoder: Encoder[Line] = deriveEncoder*/
+}
 
 case class Transaction(
                         date: String,
@@ -117,9 +149,9 @@ case class Transaction(
                         lastModified: String,
                         indirectTaxInfo: Map[String, Double],
                         referenceNumber: String,
-                        dueDate:LocalDate,
-                        email: String,
-                        contactId: String
+                        dueDate: Option[LocalDate],
+                        email: Option[String],
+                        contactId: Option[String]
                       )
 
 case class AdditionalInfo(
@@ -130,7 +162,7 @@ case class AdditionalInfo(
                          )
 
 object AdditionalInfo {
-  given decoder: Decoder[AdditionalInfo] = deriveDecoder
+  implicit val decoder: Decoder[AdditionalInfo] = deriveDecoder
 }
 
 case class Entity(
@@ -196,12 +228,47 @@ case class AuditRecord(
 
 case class AuditRecords(logs: List[AuditRecord])
 
+sealed trait TransactionLineType extends EnumEntry
+
+object TransactionLineType extends Enum[TransactionLineType] with CirceEnum[TransactionLineType] {
+  case object PRODUCT extends TransactionLineType
+
+  val values: IndexedSeq[TransactionLineType] = findValues
+}
+
+sealed trait DetailType extends EnumEntry
+
+object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
+  case object TAX extends DetailType
+
+  override def values: IndexedSeq[DetailType] = findValues
+}
+
+sealed trait RateType extends EnumEntry
+
+object RateType extends Enum[RateType] with CirceEnum[RateType] {
+  case object PERCENTAGE extends RateType
+
+  case object ABSOLUTE extends RateType
+
+  override def values: IndexedSeq[RateType] = findValues
+}
+
+sealed trait ItemRateType extends EnumEntry
+
+object ItemRateType extends Enum[ItemRateType] with CirceEnum[ItemRateType] {
+  case object PER_QTY_RATE extends ItemRateType
+
+  override def values: IndexedSeq[ItemRateType] = findValues
+}
+
+
 object AuditRecords {
 
-  import cats.implicits.given
-  import io.circe.generic.auto.given
+  import cats.implicits._
+  import io.circe.generic.auto._
 
-  given decoder: Decoder[AuditRecords] =
+  implicit val decoder: Decoder[AuditRecords] =
     (c: HCursor) => for {
       logs <- c.downField("logs").as[List[Json]]
       onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }

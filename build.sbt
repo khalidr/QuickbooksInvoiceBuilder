@@ -1,6 +1,7 @@
 ThisBuild / version := "0.1.0-SNAPSHOT"
 
-ThisBuild / scalaVersion := "3.3.3"
+ThisBuild / scalaVersion := "2.13.14"
+name := "QuickbooksInvoiceBuilder"
 
 lazy val root = (project in file("."))
   .settings(
@@ -8,27 +9,48 @@ lazy val root = (project in file("."))
   )
 
 val Versions = new {
-  val circeVersion = "0.14.7"
+  val circeVersion = "0.14.9"
   val scalaTestScalaCheck = "3.2.18.0"
   val quickbooksOnline = "6.3.0"
+  val cats = "3.5.4"
+  //val catsLogging = "2.7.0"
+  val catsEffectTest = "1.5.0"
+  val enumeratum = "1.7.3"
+  val sttp = "3.9.7"
+  val sttpOAuth2 = "0.19.1"
+  val newType = "0.4.4"
+  val logback = "1.5.6"
+  val scalaTest = "3.2.19"
+  val typeSafeConfig = "1.4.3"
+  val scalaLogging = "3.9.5"
 }
 
+scalacOptions += "-Ymacro-annotations"
+
 libraryDependencies ++= {
-  import Versions.*
+  import Versions._
   Seq(
     "io.circe" %% "circe-core" % circeVersion,
     "io.circe" %% "circe-generic" % circeVersion,
     "io.circe" %% "circe-parser" % circeVersion,
     //"com.intuit.quickbooks-online" % "ipp-v3-java-devkit" % quickbooksOnline,
     "com.intuit.quickbooks-online" % "oauth2-platform-api" % quickbooksOnline,
+    "org.typelevel" %% "cats-effect" % cats,
+    //"org.typelevel" %% "log4cats-slf4j" % catsLogging,
+    "com.beachape" %% "enumeratum-circe" % enumeratum,
+    /*    "org.polyvariant" %% "sttp-oauth2-cache" % sttpOAuth2,
+        "org.polyvariant" %% "sttp-oauth2" % sttpOAuth2,
+        "org.polyvariant" %% "sttp-oauth2-circe" % sttpOAuth2,*/
+    "com.softwaremill.sttp.client3" %% "async-http-client-backend-cats" % sttp,
+    "com.softwaremill.sttp.client3" %% "circe" % sttp,
+    "ch.qos.logback" % "logback-classic" % logback,
+    "com.typesafe" % "config" % typeSafeConfig,
+    "io.estatico" %% "newtype" % newType,
+    "com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
 
-    // Tests
+  // Tests
     "org.scalatestplus" %% "scalacheck-1-17" % scalaTestScalaCheck % Test,
-    "org.scalatest" %% "scalatest" % "3.2.18" % Test
-
+    "org.scalatest" %% "scalatest" % scalaTest % Test,
+    "org.typelevel" %% "cats-effect-testing-scalatest" % catsEffectTest % Test
   )
 }
-
-scalacOptions ++= Seq(
-  "-Xmax-inlines", "120"
-)
