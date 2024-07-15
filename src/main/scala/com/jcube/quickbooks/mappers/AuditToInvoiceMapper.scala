@@ -1,6 +1,6 @@
 package com.jcube.quickbooks.mappers
 
-import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.ErrorF
 import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
