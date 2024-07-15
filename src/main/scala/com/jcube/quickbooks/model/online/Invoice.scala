@@ -96,25 +96,24 @@ case class TaxClassificationRef(value: String)
 case class SubTotalLineDetail()
 
 case class TxnTaxDetail(
-                         TxnTaxCodeRef: Option[TxnTaxCodeRef],
-                         TotalTax: Option[Double],
+                         // TxnTaxCodeRef: Option[TxnTaxCodeRef],
+                         //TotalTax: Option[Double],
                          TaxLine: List[TaxLine]
                        )
 
 case class TxnTaxCodeRef(value: String)
 
 case class TaxLine(
-                    Amount: Double,
-                    DetailType: String = "TaxLineDetail",
-                    TaxLineDetail: TaxLineDetail
+                    TaxLineDetail: TaxLineDetail,
+                    DetailType: String = "TaxLineDetail"
                   )
 
 case class TaxLineDetail(
                           TaxRateRef: TaxRateRef,
-                          PercentBased: Option[Boolean],
-                          TaxPercent: Option [Double],
-                          NetAmountTaxable: Option[Double],
-                          Amount: Option[Double]
+                          //                          PercentBased: Option[Boolean],
+                          //                          TaxPercent: Option [Double],
+                          //                          NetAmountTaxable: Option[Double],
+                          //                          Amount: Option[Double]
                         )
 
 case class TaxRateRef(value: String)
@@ -135,6 +134,7 @@ case class TaxExemptionRef()
 }*/
 
 import enumeratum._
+
 sealed trait DetailType extends EnumEntry
 
 object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {

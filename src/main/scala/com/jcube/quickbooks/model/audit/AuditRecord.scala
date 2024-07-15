@@ -104,7 +104,8 @@ case class Line(
                  rate: Option[Rate],
                  detailType: Option[DetailType],
                  itemRateType: Option[String],
-                 description: Option[String]
+                 description: Option[String],
+                 taxRateId: Option[String]
                )
 
 object Line {
