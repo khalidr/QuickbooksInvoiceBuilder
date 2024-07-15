@@ -1,13 +1,13 @@
 package com.jcube.quickbooks.mappers
 
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.ErrorF
 import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
 import com.jcube.quickbooks.model.online.ItemRecord.ItemId
-import com.jcube.quickbooks.model.online.{DetailType, Invoice, ItemAccountRef, ItemRecord, ItemRef, SalesItemLineDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRecord, ItemRef, SalesItemLineDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountRecord, EmptyId, MappingError, UnknownDetailType}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 import com.typesafe.scalalogging.LazyLogging
@@ -19,11 +19,23 @@ class AuditToInvoiceMapper[F[_] : ErrorF](accountService: AccountService[F], ite
     val entity = auditRecord.what.entity
     val transaction = entity.TRANSACTION
 
-    for {
+    // todo potential optimization using parallel threads
+    val linesF = for {
       auditLine <- transaction.lines
     } yield
-    Invoice{
+      mapLine(auditLine, transaction.id)
 
+    linesF.sequence.map { lines =>
+      Invoice(
+        DocNumber = transaction.referenceNumber,
+        LinkedTxn = List.empty, //todo this may need to be set using the UPDATE api
+        Line = lines,
+        CustomerRef =
+          CustomerRef(
+            name = entity.TX_NAME,
+            value = transaction.contactId
+          )
+      )
     }
   }
 
@@ -34,11 +46,11 @@ class AuditToInvoiceMapper[F[_] : ErrorF](accountService: AccountService[F], ite
       item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
     } yield
       InvoiceLine(
-        detailType = DetailType.SalesItemLineDetail,
-        amount = auditLine.userEnteredHomeAmount,
-        lineNum = auditLine.lineOrder.some,
-        salesItemLineDetail = buildSalesLineDetail(auditLine, account, item),
-        description = auditLine.description
+        DetailType = DetailType.SalesItemLineDetail,
+        Amount = auditLine.userEnteredHomeAmount,
+        LineNum = auditLine.lineOrder.some,
+        SalesItemLineDetail = buildSalesLineDetail(auditLine, account, item),
+        Description = auditLine.description
       )
 
     def buildInvoiceLineFromTax: F[InvoiceLine] = ???
@@ -57,18 +69,18 @@ class AuditToInvoiceMapper[F[_] : ErrorF](accountService: AccountService[F], ite
 
   private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountRecord, itemRecord: ItemRecord): SalesItemLineDetail = {
     SalesItemLineDetail(
-      itemRef = ItemRef(
+      ItemRef = ItemRef(
         name = itemRecord.Item.FullyQualifiedName,
         value = itemRecord.Item.Id
       ).some,
-      unitPrice = line.quantity.map(line.userEnteredAmount / _),
-      qty = line.quantity,
-      itemAccountRef = ItemAccountRef(
+      UnitPrice = line.quantity.map(line.userEnteredAmount / _),
+      Qty = line.quantity,
+      ItemAccountRef = ItemAccountRef(
         name = accountRecord.Account.Id,
         value = accountRecord.Account.FullyQualifiedName
       ).some,
-      taxCodeRef = None,
-      taxClassificationRef = None
+      TaxCodeRef = None,
+      TaxClassificationRef = None
     )
   }
 

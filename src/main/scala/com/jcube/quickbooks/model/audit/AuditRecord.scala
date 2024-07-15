@@ -151,7 +151,7 @@ case class Transaction(
                         referenceNumber: String,
                         dueDate: Option[LocalDate],
                         email: Option[String],
-                        contactId: Option[String]
+                        contactId: String
                       )
 
 case class AdditionalInfo(
@@ -184,7 +184,7 @@ case class Entity(
                    TX_ACCOUNT: String,
                    LAST_MODIFIED_UTC: String,
                    COMPANY_ID: String,
-                   TX_NAME: String
+                   TX_NAME: Option[String]
                  )
 
 case class What(

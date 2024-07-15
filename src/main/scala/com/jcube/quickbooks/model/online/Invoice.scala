@@ -13,34 +13,34 @@ case class QueryResponse(
                         )
 
 case class Invoice(
-//                    allowIPNPayment: Boolean,
-//                    allowOnlinePayment: Boolean,
-//                    allowOnlineCreditCardPayment: Boolean,
-//                    allowOnlineACHPayment: Boolean,
-//                    domain: String,
-//                    sparse: Boolean,
-//                    id: String,
-//                    syncToken: String,
-//                    metaData: MetaData,
-//                    customField: List[CustomField],
-                    docNumber: String,
-//                    txnDate: String,
-//                    currencyRef: CurrencyRef,
-                    linkedTxn: List[LinkedTxn],
-                    line: List[Line],
-//                    txnTaxDetail: TxnTaxDetail,
-                    customerRef: CustomerRef,
-//                    customerMemo: Option[CustomerMemo],
-//                    freeFormAddress: Boolean,
-//                    salesTermRef: SalesTermRef,
-                    dueDate: LocalDate,
-//                    totalAmt: Double,
-//                    applyTaxAfterDiscount: Boolean,
-//                    printStatus: String,
-//                    emailStatus: String,
-                    billEmail: BillEmail,
-//                    balance: Double,
-//                    taxExemptionRef: Option[TaxExemptionRef]
+                    //                    allowIPNPayment: Boolean,
+                    //                    allowOnlinePayment: Boolean,
+                    //                    allowOnlineCreditCardPayment: Boolean,
+                    //                    allowOnlineACHPayment: Boolean,
+                    //                    domain: String,
+                    //                    sparse: Boolean,
+                    //                    id: String,
+                    //                    syncToken: String,
+                    //                    metaData: MetaData,
+                    //                    customField: List[CustomField],
+                    DocNumber: String,
+                    //                    txnDate: String,
+                    //                    currencyRef: CurrencyRef,
+                    LinkedTxn: List[LinkedTxn],
+                    Line: List[Line],
+                    TxnTaxDetail: TxnTaxDetail,
+                    CustomerRef: CustomerRef,
+                    //                    customerMemo: Option[CustomerMemo],
+                    //                    freeFormAddress: Boolean,
+                    //                    salesTermRef: SalesTermRef,
+                    //    dueDate: LocalDate,
+                    //                    totalAmt: Double,
+                    //                    applyTaxAfterDiscount: Boolean,
+                    //                    printStatus: String,
+                    //                    emailStatus: String,
+                    //      billEmail: BillEmail,
+                    //                    balance: Double,
+                    //                    taxExemptionRef: Option[TaxExemptionRef]
                   )
 
 
@@ -62,21 +62,21 @@ case class LinkedTxn(
 
 case class Line(
                  //id: Option[String],
-                 lineNum: Option[Int],
-                 description: Option[String],
-                 amount: Double,
-                 detailType: DetailType,
-                 salesItemLineDetail: SalesItemLineDetail,
+                 LineNum: Option[Int],
+                 Description: Option[String],
+                 Amount: Double,
+                 DetailType: DetailType,
+                 SalesItemLineDetail: SalesItemLineDetail,
                  //subTotalLineDetail: Option[SubTotalLineDetail]
                )
 
 case class SalesItemLineDetail(
-                                itemRef: Option[ItemRef],
-                                unitPrice: Option[Double],
-                                qty: Option[Double],
-                                itemAccountRef: Option[ItemAccountRef],
-                                taxCodeRef: Option[TaxCodeRef],
-                                taxClassificationRef: Option[TaxClassificationRef]
+                                ItemRef: Option[ItemRef],
+                                UnitPrice: Option[Double],
+                                Qty: Option[Double],
+                                ItemAccountRef: Option[ItemAccountRef],
+                                TaxCodeRef: Option[TaxCodeRef],
+                                TaxClassificationRef: Option[TaxClassificationRef]
                               )
 
 case class ItemRef(
@@ -96,24 +96,25 @@ case class TaxClassificationRef(value: String)
 case class SubTotalLineDetail()
 
 case class TxnTaxDetail(
-                         txnTaxCodeRef: TxnTaxCodeRef,
-                         totalTax: Double,
-                         taxLine: List[TaxLine]
+                         TxnTaxCodeRef: Option[TxnTaxCodeRef],
+                         TotalTax: Option[Double],
+                         TaxLine: List[TaxLine]
                        )
 
 case class TxnTaxCodeRef(value: String)
 
 case class TaxLine(
-                    amount: Double,
-                    detailType: String,
-                    taxLineDetail: TaxLineDetail
+                    Amount: Double,
+                    DetailType: String = "TaxLineDetail",
+                    TaxLineDetail: TaxLineDetail
                   )
 
 case class TaxLineDetail(
-                          taxRateRef: TaxRateRef,
-                          percentBased: Boolean,
-                          taxPercent: Double,
-                          netAmountTaxable: Double
+                          TaxRateRef: TaxRateRef,
+                          PercentBased: Option[Boolean],
+                          TaxPercent: Option [Double],
+                          NetAmountTaxable: Option[Double],
+                          Amount: Option[Double]
                         )
 
 case class TaxRateRef(value: String)
