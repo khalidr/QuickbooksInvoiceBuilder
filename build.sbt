@@ -13,7 +13,7 @@ val Versions = new {
   val scalaTestScalaCheck = "3.2.18.0"
   val quickbooksOnline = "6.3.0"
   val cats = "3.5.4"
-  //val catsLogging = "2.7.0"
+  val catsLogging = "2.7.0"
   val catsEffectTest = "1.5.0"
   val enumeratum = "1.7.3"
   val sttp = "3.9.7"
@@ -36,7 +36,7 @@ libraryDependencies ++= {
     //"com.intuit.quickbooks-online" % "ipp-v3-java-devkit" % quickbooksOnline,
     "com.intuit.quickbooks-online" % "oauth2-platform-api" % quickbooksOnline,
     "org.typelevel" %% "cats-effect" % cats,
-    //"org.typelevel" %% "log4cats-slf4j" % catsLogging,
+    "org.typelevel" %% "log4cats-slf4j" % catsLogging,
     "com.beachape" %% "enumeratum-circe" % enumeratum,
     /*    "org.polyvariant" %% "sttp-oauth2-cache" % sttpOAuth2,
         "org.polyvariant" %% "sttp-oauth2" % sttpOAuth2,

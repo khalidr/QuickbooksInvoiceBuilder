@@ -7,7 +7,7 @@ import sttp.model.Uri
 
 import scala.io.Source
 
-case class Config(authorization: Auth, cookie: Cookie, auditUrl: Uri, itemUri: Uri, accountUri: Uri)
+case class Config(authorization: Auth, cookie: Cookie, auditUrl: Uri, itemUri: Uri, accountUri: Uri, invoiceUrl: Uri)
 
 object Config {
   case class Auth(value: String) extends AnyVal
@@ -28,8 +28,9 @@ object Config {
       auditUrl <- Uri.parse( configFac.getString("app.auditUrl"))
       accountUrl <- Uri.parse(configFac.getString("app.online.accountUrl"))
       itemUrl <-  Uri.parse(configFac.getString("app.online.itemUrl"))
+      invoiceUrl <- Uri.parse(configFac.getString("app.online.invoiceUrl"))
     } yield {
-      Config(auth, cookie, auditUrl, itemUrl, accountUrl)
+      Config(auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl)
     }
 
     errorOr.leftMap(LoadError)

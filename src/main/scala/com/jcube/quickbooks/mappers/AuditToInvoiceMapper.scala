@@ -1,7 +1,7 @@
 package com.jcube.quickbooks.mappers
 
+import cats.MonadThrow
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.ErrorF
 import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
@@ -13,7 +13,7 @@ import com.jcube.quickbooks.services.{AccountService, ItemService}
 import com.typesafe.scalalogging.LazyLogging
 
 
-class AuditToInvoiceMapper[F[_] : ErrorF](accountService: AccountService[F], itemService: ItemService[F]) extends LazyLogging {
+class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F], itemService: ItemService[F]) extends LazyLogging {
 
   def map(auditRecord: AuditRecord): F[Invoice] = {
     val entity = auditRecord.what.entity
@@ -64,7 +64,7 @@ class AuditToInvoiceMapper[F[_] : ErrorF](accountService: AccountService[F], ite
           TaxRateRef = TaxRateRef(rateId)
         )
       ).pure
-    }.getOrElse(EmptyId("taxRateId", transactionId))
+    }.getOrElse(EmptyId("taxRateId", transactionId).raiseError)
 
   private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountRecord, itemRecord: ItemRecord): SalesItemLineDetail = {
     SalesItemLineDetail(

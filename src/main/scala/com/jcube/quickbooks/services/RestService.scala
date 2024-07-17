@@ -13,7 +13,7 @@ import sttp.client3.circe.{asJson, circeBodySerializer}
 import sttp.client3.{SttpBackend, basicRequest}
 import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
-sealed abstract class BaseRestService[F[_] : Async] {
+abstract class BaseRestService[F[_] : Async] {
   protected def config: Config
 
   protected lazy val backend: Resource[F, SttpBackend[F, Any]] = AsyncHttpClientCatsBackend.resource[F]()
@@ -24,7 +24,7 @@ sealed abstract class BaseRestService[F[_] : Async] {
     .cookie("provisional_ivid", config.cookie.value.trim)
     .header(HeaderNames.Accept, MediaType.ApplicationJson.toString())
 
-  protected [BaseRestService] def get[Rs: Decoder](url: Uri): F[Rs] =
+  protected def get[Rs: Decoder](url: Uri): F[Rs] =
     backend.use { backend =>
       baseRequest
         .get(url)
@@ -38,7 +38,7 @@ sealed abstract class BaseRestService[F[_] : Async] {
                 case Left(err) =>
                   RestClientError(err.getMessage).raiseError
               }
-            case failureCode =>
+            case _ =>
               response.body match {
                 case Right(data) => RestClientError(data.toString).raiseError
                 case Left(err) =>
@@ -53,7 +53,7 @@ sealed abstract class BaseRestService[F[_] : Async] {
 
     }
 
-  protected [BaseRestService] def post[Rq: Encoder, Rs: Decoder](body: Rq, url: Uri): F[Unit] =
+  protected def post[Rq: Encoder, Rs: Decoder](body: Rq, url: Uri): F[Unit] =
     backend.use { backend =>
       baseRequest
         .post(url)

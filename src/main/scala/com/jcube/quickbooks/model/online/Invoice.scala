@@ -2,6 +2,7 @@ package com.jcube.quickbooks.model.online
 
 
 import io.circe.generic.semiauto._
+import io.estatico.newtype.macros.newtype
 
 import java.time.{LocalDate, ZonedDateTime}
 
@@ -141,4 +142,8 @@ object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
   case object SalesItemLineDetail extends DetailType
 
   override def values: IndexedSeq[DetailType] = findValues
+}
+
+object Invoice {
+  @newtype case class InvoiceId(value: String)
 }

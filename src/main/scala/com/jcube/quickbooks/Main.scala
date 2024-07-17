@@ -1,6 +1,21 @@
 package com.jcube.quickbooks
 
-object Main extends App {
+import cats.effect.{IO, IOApp}
+import cats.syntax.either._
+import com.jcube.quickbooks.model.Config
+import com.jcube.quickbooks.services.{AccountService, InvoiceETL, InvoiceService, ItemService}
+import io.circe.generic.auto._
 
+
+object Main extends IOApp.Simple {
+
+  override def run: IO[Unit] =
+    for {
+      config <- Config.load().liftTo[IO]
+      accountSvc = AccountService[IO](config)
+      itemSvc = ItemService[IO](config)
+      invoiceSvc = InvoiceService[IO](config)
+      _ <- InvoiceETL[IO](itemSvc, accountSvc, invoiceSvc).run()
+    } yield ()
 
 }
