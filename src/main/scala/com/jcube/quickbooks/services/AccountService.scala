@@ -12,7 +12,7 @@ trait AccountService[F[_]] {
 object AccountService {
   def apply[F[_] : Async](cfg: Config)
                          (implicit decoder: Decoder[AccountRecord]): AccountService[F] =
-    new BaseRestService[F] with AccountService[F] {
+    new RestService[F] with AccountService[F] {
       override def config: Config = cfg
 
       override def get(id: AccountId): F[AccountRecord] = super.get(config.accountUri.addPath(id.toString))

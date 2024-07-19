@@ -1,0 +1,140 @@
+package com.jcube.quickbooks.services
+
+import cats.effect.IO
+import com.github.tomakehurst.wiremock.client.WireMock
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okForContentType, urlPathEqualTo}
+import com.jcube.quickbooks.model.online.Invoice
+import com.jcube.quickbooks.services.InvoiceServiceSpec.invoiceJson
+import sttp.model.{HeaderNames, MediaType, StatusCode}
+import io.circe.literal._
+import io.circe.generic.auto._
+
+class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
+  val pathSegment: String = config.invoiceUrl.pathSegments.toString
+
+  "InvoiceService" should "create an invoice" in {
+    wireMockServer.stubFor(
+      WireMock.post(urlPathEqualTo(pathSegment))
+        .willReturn(
+          aResponse()
+            .withStatus(StatusCode.Ok.code)))
+
+    val invoice = invoiceJson.as[Invoice].value
+
+    InvoiceService[IO](config).create(invoice).asserting(_ => succeed)
+
+  }
+}
+
+object InvoiceServiceSpec {
+  val invoiceJson =
+    json"""
+      {
+  "DocNumber" : "INV-KREID-TEST1",
+  "LinkedTxn" : [
+  ],
+  "Line" : [
+    {
+      "LineNum" : 1,
+      "Description" : "EP - Studio A - 2 to 7 hours - with Engineer<br/>EP - Studio A with Any Engineer: 20/02/2024 14:00 > 16:00 (#322)",
+      "Amount" : 180.0,
+      "DetailType" : "SalesItemLineDetail",
+      "SalesItemLineDetail" : {
+        "ItemRef" : {
+          "value" : "506",
+          "name" : "EP - Studio A - 2 to 7 hours - with Engineer"
+        },
+        "UnitPrice" : 180.0,
+        "Qty" : 1.0,
+        "ItemAccountRef" : {
+          "value" : "Room Services Sales",
+          "name" : "139"
+        },
+        "TaxCodeRef" : null,
+        "TaxClassificationRef" : null
+      }
+    },
+    {
+      "LineNum" : 2,
+      "Description" : "EP - Engineers<br/>EP Engineer - Adrian Solis: 23/02/2024 22:00 > 23:00 (#371)",
+      "Amount" : 15.0,
+      "DetailType" : "SalesItemLineDetail",
+      "SalesItemLineDetail" : {
+        "ItemRef" : {
+          "value" : "501",
+          "name" : "EP - Engineers"
+        },
+        "UnitPrice" : 15.0,
+        "Qty" : 1.0,
+        "ItemAccountRef" : {
+          "value" : "People Services Sales",
+          "name" : "138"
+        },
+        "TaxCodeRef" : null,
+        "TaxClassificationRef" : null
+      }
+    },
+    {
+      "LineNum" : 3,
+      "Description" : "Studio A - 8 hours",
+      "Amount" : 440.0,
+      "DetailType" : "SalesItemLineDetail",
+      "SalesItemLineDetail" : {
+        "ItemRef" : {
+          "value" : "508",
+          "name" : "Stu A w/o Engineer - 8+ Hrs Credit"
+        },
+        "UnitPrice" : 440.0,
+        "Qty" : 1.0,
+        "ItemAccountRef" : {
+          "value" : "Room Services Sales",
+          "name" : "139"
+        },
+        "TaxCodeRef" : null,
+        "TaxClassificationRef" : null
+      }
+    }
+  ],
+  "TxnTaxDetail" : {
+    "TaxLine" : [
+      {
+        "TaxLineDetail" : {
+          "TaxRateRef" : {
+            "value" : "3"
+          }
+        },
+        "DetailType" : "TaxLineDetail"
+      },
+      {
+        "TaxLineDetail" : {
+          "TaxRateRef" : {
+            "value" : "5"
+          }
+        },
+        "DetailType" : "TaxLineDetail"
+      },
+      {
+        "TaxLineDetail" : {
+          "TaxRateRef" : {
+            "value" : "4"
+          }
+        },
+        "DetailType" : "TaxLineDetail"
+      },
+      {
+        "TaxLineDetail" : {
+          "TaxRateRef" : {
+            "value" : "2"
+          }
+        },
+        "DetailType" : "TaxLineDetail"
+      }
+    ]
+  },
+  "CustomerRef" : {
+    "value" : "1046",
+    "name" : "Trevor Lambert Test"
+  }
+}
+        """
+}

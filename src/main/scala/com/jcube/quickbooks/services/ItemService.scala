@@ -11,7 +11,7 @@ trait ItemService[F[_]] {
 }
 
 object ItemService {
-  def apply[F[_] : Async](cfg: Config)(implicit decoder: Decoder[ItemRecord]): ItemService[F] = new BaseRestService[F] with ItemService[F] {
+  def apply[F[_] : Async](cfg: Config)(implicit decoder: Decoder[ItemRecord]): ItemService[F] = new RestService[F] with ItemService[F] {
     override def config: Config = cfg
 
     override def get(id: ItemId): F[ItemRecord] = super.get(cfg.itemUri.addPath(id.toString))

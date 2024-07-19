@@ -1,0 +1,18 @@
+package com.jcube.quickbooks.services
+
+import scala.io.Source
+import scala.util.Using
+
+object Resources {
+  lazy val singleItemJson: String = Using.resource(Source.fromResource("SingleItem.json")) { s =>
+    s.getLines().mkString("\n")
+  }
+
+  lazy val singleAccountJson: String = Using.resource(Source.fromResource("SingleAccount.json")) { s =>
+    s.getLines().mkString("\n")
+  }
+
+  lazy val singleAuditJson: String = Using.resource(Source.fromResource("SingleAudit.json")) { s =>
+    s.getLines().mkString("\n")
+  }
+}

@@ -76,8 +76,8 @@ case class SalesItemLineDetail(
                                 UnitPrice: Option[Double],
                                 Qty: Option[Double],
                                 ItemAccountRef: Option[ItemAccountRef],
-                                TaxCodeRef: Option[TaxCodeRef],
-                                TaxClassificationRef: Option[TaxClassificationRef]
+//                                TaxCodeRef: Option[TaxCodeRef],
+//                                TaxClassificationRef: Option[TaxClassificationRef]
                               )
 
 case class ItemRef(

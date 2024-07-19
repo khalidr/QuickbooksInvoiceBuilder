@@ -1,0 +1,29 @@
+{
+  "Item": {
+    "Name": "Administration Fees",
+    "Active": true,
+    "FullyQualifiedName": "Administration Fees",
+    "Taxable": false,
+    "UnitPrice": 0,
+    "Type": "Service",
+    "IncomeAccountRef": {
+      "value": "144",
+      "name": "4400 Other Production Services"
+    },
+    "PurchaseCost": 0,
+    "TrackQtyOnHand": false,
+    "TaxClassificationRef": {
+      "value": "EUC-99990201-V1-00020000",
+      "name": "Service marked exempt by its seller where seller accepts full responsibility"
+    },
+    "domain": "QBO",
+    "sparse": false,
+    "Id": "320",
+    "SyncToken": "1",
+    "MetaData": {
+      "CreateTime": "2018-02-24T15:29:17-08:00",
+      "LastUpdatedTime": "2023-01-03T17:02:35-08:00"
+    }
+  },
+  "time": "2024-07-17T18:07:23.372-07:00"
+}

@@ -23,6 +23,8 @@ val Versions = new {
   val scalaTest = "3.2.19"
   val typeSafeConfig = "1.4.3"
   val scalaLogging = "3.9.5"
+  val wireMock = "3.8.0"
+  val scalaxb = "1.12.0"
 }
 
 scalacOptions += "-Ymacro-annotations"
@@ -47,10 +49,15 @@ libraryDependencies ++= {
     "com.typesafe" % "config" % typeSafeConfig,
     "io.estatico" %% "newtype" % newType,
     "com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
+    "io.circe" %% "circe-literal" % circeVersion,
 
-  // Tests
+
+
+    // Tests
     "org.scalatestplus" %% "scalacheck-1-17" % scalaTestScalaCheck % Test,
     "org.scalatest" %% "scalatest" % scalaTest % Test,
-    "org.typelevel" %% "cats-effect-testing-scalatest" % catsEffectTest % Test
+    "org.typelevel" %% "cats-effect-testing-scalatest" % catsEffectTest % Test,
+    "org.wiremock" % "wiremock" % wireMock % Test
+
   )
 }

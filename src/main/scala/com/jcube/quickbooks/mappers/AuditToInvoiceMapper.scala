@@ -61,7 +61,7 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
     auditLine.taxRateId.map { rateId =>
       TaxLine(
         TaxLineDetail = TaxLineDetail(
-          TaxRateRef = TaxRateRef(rateId)
+          TaxRateRef = TaxRateRef(rateId.toString)
         )
       ).pure
     }.getOrElse(EmptyId("taxRateId", transactionId).raiseError)
@@ -77,9 +77,7 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       ItemAccountRef = ItemAccountRef(
         name = accountRecord.Account.Id,
         value = accountRecord.Account.FullyQualifiedName
-      ).some,
-      TaxCodeRef = None,
-      TaxClassificationRef = None
+      ).some
     )
   }
 }

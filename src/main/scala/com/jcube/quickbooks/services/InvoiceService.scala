@@ -4,20 +4,24 @@ package com.jcube.quickbooks.services
 import cats.effect.kernel.Async
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Invoice
-import io.circe.{Decoder, Encoder}
+import io.circe.{Decoder, Encoder, Json}
 
+//see https://developer.intuit.com/app/developer/qbo/docs/workflows/create-an-invoice
 trait InvoiceService[F[_]] {
-  def create(invoice: Invoice): F[Unit]
+  def create(invoice: Invoice)(implicit encoder: Encoder[Invoice]): F[Unit]
 }
 
 object InvoiceService {
-  def apply[F[_] : Async](cfg: Config)
-                         (implicit decoder: Decoder[Invoice],
-                          encoder: Encoder[Invoice]): InvoiceService[F] =
-    new BaseRestService[F] with InvoiceService[F] {
+  def apply[F[_] : Async](cfg: Config): InvoiceService[F] =
+    new RestService[F] with InvoiceService[F] {
+      //implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
+
       override protected def config: Config = cfg
 
-      override def create(invoice: Invoice): F[Unit] = post(invoice, cfg.invoiceUrl)
+      override def create(invoice: Invoice)(implicit encoder: Encoder[Invoice]): F[Unit] = {
+        val withUpdatedDocNumber = invoice.copy(DocNumber = invoice.DocNumber.appendedAll("_KREID_TEST"))
+        post[Invoice](withUpdatedDocNumber, cfg.invoiceUrl)
+      }
     }
 }
 

@@ -1,37 +1,30 @@
 package com.jcube.quickbooks.model
 
-import com.jcube.quickbooks.model.audit.DetailType
+import cats.implicits.catsSyntaxOptionId
+import com.jcube.quickbooks.model.online.FaultError
+import sttp.model.{StatusCode, Uri}
 
-import scala.util.control.NoStackTrace
+import java.time.ZonedDateTime
 
-sealed trait AppError extends Throwable {
-  def message: Option[String] = None
-}
+sealed abstract class AppError(message: Option[String]) extends Throwable(message.getOrElse(""))
 
-case class MappingError(msg: String) extends AppError {
-  override val message: Option[String] = Some(msg)
-}
+case class MappingError(msg: String) extends AppError(Some(msg))
 
-case class ItemNotFound(id: String) extends AppError {
-  override val message: Option[String] = Some(s"Item with Id $id not found")
-}
+case class ItemNotFound(id: String) extends AppError(Some(s"Item with Id $id not found"))
 
-case class AccountNotFount(id: String) extends AppError {
-  override val message: Option[String] = Some(s"Account with Id $id not found")
-}
+case class AccountNotFound(id: String) extends AppError(Some(s"Account with Id $id not found"))
 
-case class EmptyId(kind: String, auditRecordId: String) extends AppError {
-  override val message: Option[String] = Some(s"$kind Id for auditRecord $auditRecordId was empty")
-}
+case class EmptyId(kind: String, auditRecordId: String) extends AppError(Some(s"$kind Id for auditRecord $auditRecordId was empty"))
 
-case class UnknownDetailType(tpe: DetailType) extends AppError
+case class RestClientError(msg: String) extends AppError(Some(msg))
+
+case class LoadError(msg: String) extends AppError(Some(msg))
+
+case class IntuitResponseError(url: Uri, status: StatusCode, errors: String, time: Option[ZonedDateTime], requestBody: Option[String])
+  extends AppError(s"url: $url status: $status ${time.map(t => s"time: $t").getOrElse("")} ${requestBody.map(b => s"request Body: $b").getOrElse("")} errors: ${errors.mkString(" ")}".some)
 
 
-
-case class RestClientError(msg: String) extends AppError {
-  override def message: Option[String] = Some(msg)
-}
-
-case class LoadError(msg: String) extends AppError {
-  override def message: Option[String] = Some(msg)
+object IntuitResponseError {
+  def apply(url: Uri, status: StatusCode, errors: List[FaultError], time: Option[ZonedDateTime], requestBody: Option[String]): IntuitResponseError =
+     IntuitResponseError(url, status, errors.mkString(": "), time, requestBody)
 }
