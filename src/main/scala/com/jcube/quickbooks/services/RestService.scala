@@ -2,7 +2,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.effect.kernel.Resource
-import cats.implicits.catsSyntaxOptionId
+import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -11,7 +11,7 @@ import com.jcube.quickbooks.model.online.IntuitErrorResponse
 import com.jcube.quickbooks.model.{Config, IntuitResponseError, RestClientError}
 import io.circe.jawn.decode
 import io.circe.syntax._
-import io.circe.{Decoder, Encoder}
+import io.circe.{Decoder, Encoder, Json}
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
 import sttp.client3.{HttpError, SttpBackend, basicRequest}
@@ -46,16 +46,31 @@ abstract class RestService[F[_] : Async] {
             case _ =>
               response.body match {
                 case Right(data) => RestClientError(data.toString).raiseError
-                case Left(HttpError(body, statusCode)) =>
+                case Left(HttpError(responseBody, statusCode)) =>
 
                   response.contentType match {
                     case Some(content) if content == MediaType.ApplicationJson.toString() =>
                       import io.circe.generic.auto._
-                      decode[IntuitErrorResponse](body)
-                        .fold(err => RestClientError(s"Response could not be serialized to IntuitErrorResponse for Get $url: ${err.getMessage}").raiseError,
-                          iResp => IntuitResponseError(url, statusCode, iResp.Fault.Error, time = iResp.time, None).raiseError)
+                      decode[Json](responseBody)
+                        .fold(err => {
+                          println(responseBody.asJson)
+                          err.printStackTrace()
+                          RestClientError(s"Response could not be serialized to IntuitErrorResponse for Get $url: ${err.getMessage}").raiseError
+                        },
+                          iResp => {
+                            val errorMessagesOrError = ((iResp \\ "Detail") ++ (iResp \\ "detail") ++ (iResp \\ "Message") ++ (iResp \\ "message")).traverse {
+                              _.as[Option[String]]
+                            }
 
-                    case _ => IntuitResponseError(url, statusCode, body, None, None).raiseError
+                            errorMessagesOrError match {
+                              case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None).raiseError
+                              case Right(v) => 
+                                val str = v.flatten.toString()
+                                IntuitResponseError(url, statusCode, str, time = None, None).raiseError
+                            }
+                          })
+
+                    case _ => IntuitResponseError(url, statusCode, responseBody, None, None).raiseError
                   }
               }
           }

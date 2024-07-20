@@ -39,9 +39,11 @@ object InvoiceETL {
     //todo should be best effort, so recover from failures
     private val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService).map(_)
 
+    //todo we need to only take the first for each "what.id"
     override protected def extract(): F[AuditRecords] = {
       //val source = Source.fromFile("audit.json")
-      val source = Source.fromFile("audit_log_38469.json")
+      //val source = Source.fromFile("audit_log_38469.json")
+      val source = Source.fromFile("audit_log_38672_complex.json")
       val jsonStr = source.getLines().mkString("\n")
       source.close()
       decode[AuditRecords](jsonStr).liftTo

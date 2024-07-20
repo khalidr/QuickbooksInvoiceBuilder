@@ -5,7 +5,7 @@ import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import enumeratum._
 
-import java.time.{LocalDate, ZonedDateTime}
+import java.time.{LocalDate, LocalDateTime, ZonedDateTime}
 
 
 case class Metadata(
@@ -117,8 +117,8 @@ case class Transaction(
                         date: String,
                         homeAmount: Double,
                         homeCostAmount: Double,
-                        metadata: Metadata,
-                        addresses: List[String],
+                      //  metadata: Metadata,
+                      //  addresses: List[String],
                         customFields: List[String],
                         tagIds: List[String],
                         shippingInfo: Map[String, String],
@@ -152,7 +152,21 @@ case class Transaction(
                         referenceNumber: String,
                         dueDate: Option[LocalDate],
                         email: Option[String],
-                        contactId: String
+                        contactId: String,
+                        links: Option[Links]
+                      )
+
+case class Links(paymentLinks: List[PaymentLink])
+
+case class PaymentLink(
+                        //                        amount: Double,
+                        //                        linkId: String,
+                        //                        linkType: String,
+                        //                        id: String,
+                        transactionId: String,
+                        //                        transactionSequence: Int,
+                        //                        createDateTime: LocalDateTime,
+                        //                        sourceColumn: String
                       )
 
 case class AdditionalInfo(
@@ -167,24 +181,24 @@ object AdditionalInfo {
 }
 
 case class Entity(
-                   AGENT_ID: String,
-                   TX_TYPE_ID: String,
-                   LIST_TYPE_ID: String,
-                   USER_ID: String,
-                   TX_AMOUNT: String,
+                   //AGENT_ID: Option[String],
+//                   TX_TYPE_ID: String,
+//                   LIST_TYPE_ID: String,
+//                   USER_ID: Option[String],
+//                   TX_AMOUNT: String,
                    TRANSACTION: Transaction,
-                   ADDITIONAL_INFO: Json,
-                   AUDIT_ID: String,
-                   CONTEXT_INFORMATION: Json,
-                   ACTION_TYPE_ID: String,
-                   ELEMENTID: String,
-                   TX_CURRENCY_TYPE: String,
-                   TX_DATE: String,
-                   op_type: String,
-                   AUDIT_DATE_TIME: String,
-                   TX_ACCOUNT: String,
-                   LAST_MODIFIED_UTC: String,
-                   COMPANY_ID: String,
+//                   ADDITIONAL_INFO: Json,
+//                   AUDIT_ID: String,
+//                   CONTEXT_INFORMATION: Json,
+//                   ACTION_TYPE_ID: String,
+//                   ELEMENTID: String,
+//                   TX_CURRENCY_TYPE: String,
+//                   TX_DATE: String,
+//                   op_type: String,
+//                   AUDIT_DATE_TIME: String,
+//                   TX_ACCOUNT: String,
+//                   LAST_MODIFIED_UTC: String,
+//                   COMPANY_ID: String,
                    TX_NAME: Option[String]
                  )
 
@@ -192,7 +206,7 @@ case class What(
                  defaultEventDescription: String,
                  entity: Entity,
                  entityType: String,
-                 eventType: String,
+                 //eventType: String,
                  extractedFields: Map[String, String],
                  groupEventType: String,
                  id: String,
@@ -216,7 +230,7 @@ case class Where(
                 )
 
 case class Who(
-                userId: String,
+                userId: Option[String],
                 accountant: Json
               )
 
@@ -227,7 +241,9 @@ case class AuditRecord(
                         who: Who
                       )
 
-case class AuditRecords(logs: List[AuditRecord])
+case class PageInfo(totalLogs: Int, startIndex: Int, size: Int)
+
+case class AuditRecords(logs: List[AuditRecord], pageInfo: Option[PageInfo])
 
 sealed trait TransactionLineType extends EnumEntry
 
@@ -274,6 +290,6 @@ object AuditRecords {
       logs <- c.downField("logs").as[List[Json]]
       onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
       auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
-    } yield AuditRecords(auditRecords)
+    } yield AuditRecords(auditRecords, None)
 
 }

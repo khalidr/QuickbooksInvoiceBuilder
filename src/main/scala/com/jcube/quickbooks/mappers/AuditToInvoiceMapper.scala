@@ -5,9 +5,10 @@ import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, ca
 import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
-import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
+import com.jcube.quickbooks.model.audit.{AuditRecord, Line, Transaction}
 import com.jcube.quickbooks.model.online.ItemRecord.ItemId
-import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRecord, ItemRef, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.online.LinkedTxn.TxnType.Payment
+import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRecord, ItemRef, LinkedTxn, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountRecord, EmptyId}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 import com.typesafe.scalalogging.LazyLogging
@@ -32,7 +33,7 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
     } yield
       Invoice(
         DocNumber = transaction.referenceNumber,
-        LinkedTxn = List.empty, //todo this may need to be set using the UPDATE api
+        //LinkedTxn = buildLinkedTxns(transaction), //todo this may need to be set using the UPDATE api
         Line = invoiceLines,
         CustomerRef =
           CustomerRef(
@@ -79,5 +80,14 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
         value = accountRecord.Account.FullyQualifiedName
       ).some
     )
+  }
+
+  /*
+  Links to payments applied to an Invoice object are returned in the response with LinkedTxn.TxnType set to Payment. Links to Payment transactions are established within the QuickBooks UI, only, and are available as read-only at the API level.
+   */
+  private[mappers] def buildLinkedTxns(transaction: Transaction) = {
+    transaction.links.toList.flatMap(_.paymentLinks).map { link =>
+      LinkedTxn(link.transactionId, Payment)
+    }
   }
 }

@@ -2,6 +2,7 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
+import cats.implicits.catsSyntaxApplicativeId
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Invoice
 import io.circe.{Decoder, Encoder, Json}
@@ -20,7 +21,10 @@ object InvoiceService {
 
       override def create(invoice: Invoice)(implicit encoder: Encoder[Invoice]): F[Unit] = {
         val withUpdatedDocNumber = invoice.copy(DocNumber = invoice.DocNumber.appendedAll("_KREID_TEST"))
-        post[Invoice](withUpdatedDocNumber, cfg.invoiceUrl)
+        println("************ invoice json")
+        println(encoder.apply(invoice).spaces2)
+        ().pure
+        //post[Invoice](withUpdatedDocNumber, cfg.invoiceUrl)
       }
     }
 }

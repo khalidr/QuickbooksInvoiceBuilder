@@ -1,6 +1,8 @@
 package com.jcube.quickbooks.model.online
 
 
+import com.jcube.quickbooks.model.online.LinkedTxn.TxnType
+import enumeratum._
 import io.circe.generic.semiauto._
 import io.estatico.newtype.macros.newtype
 
@@ -27,7 +29,7 @@ case class Invoice(
                     DocNumber: String,
                     //                    txnDate: String,
                     //                    currencyRef: CurrencyRef,
-                    LinkedTxn: List[LinkedTxn],
+                    //LinkedTxn: List[LinkedTxn],
                     Line: List[Line],
                     TxnTaxDetail: TxnTaxDetail,
                     CustomerRef: CustomerRef,
@@ -58,8 +60,18 @@ case class CurrencyRef(
 
 case class LinkedTxn(
                       txnId: String,
-                      txnType: String
+                      txnType: TxnType
                     )
+
+object LinkedTxn {
+  sealed trait TxnType extends EnumEntry
+
+  object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
+    case object Payment extends TxnType
+
+    override def values: IndexedSeq[TxnType] = findValues
+  }
+}
 
 case class Line(
                  //id: Option[String],
@@ -76,8 +88,8 @@ case class SalesItemLineDetail(
                                 UnitPrice: Option[Double],
                                 Qty: Option[Double],
                                 ItemAccountRef: Option[ItemAccountRef],
-//                                TaxCodeRef: Option[TaxCodeRef],
-//                                TaxClassificationRef: Option[TaxClassificationRef]
+                                //                                TaxCodeRef: Option[TaxCodeRef],
+                                //                                TaxClassificationRef: Option[TaxClassificationRef]
                               )
 
 case class ItemRef(
@@ -134,7 +146,6 @@ case class TaxExemptionRef()
   case SalesItemLineDetail
 }*/
 
-import enumeratum._
 
 sealed trait DetailType extends EnumEntry
 

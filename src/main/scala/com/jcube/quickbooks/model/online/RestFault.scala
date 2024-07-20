@@ -15,28 +15,3 @@ case class RestFault(
 
 case class FaultError(Message: Option[String], Detail: Option[String], code: Option[String], Element: Option[String])
 
-/*
-object IntuitErrorResponse {
-  def apply[F[_] : MonadThrow](xmlStr: String): F[IntuitErrorResponse] = {
-
-    def faultList(xml: Seq[Node]): List[FaultError] = {
-
-    }
-
-    def fromXml(xml: Elem): IntuitErrorResponse = {
-      for {
-        time <- xml \ "time"
-        tpe <- xml \ "Fault" \ "@type"
-        faultListXml <- xml \ "Fault"
-      } yield {
-        val faultList =  faultListXml.child
-      }
-    }
-
-    for {
-      xml <- MonadThrow[F].catchNonFatal(XML.loadString(xmlStr))
-
-    } yield ???
-  }
-}
-*/
