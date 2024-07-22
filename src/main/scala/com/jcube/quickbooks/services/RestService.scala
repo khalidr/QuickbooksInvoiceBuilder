@@ -7,14 +7,14 @@ import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
 import cats.syntax.flatMap._
-import com.jcube.quickbooks.model.online.IntuitErrorResponse
 import com.jcube.quickbooks.model.{Config, IntuitResponseError, RestClientError}
+import io.circe
 import io.circe.jawn.decode
 import io.circe.syntax._
 import io.circe.{Decoder, Encoder, Json}
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
-import sttp.client3.{HttpError, SttpBackend, basicRequest}
+import sttp.client3.{HttpError, Response, ResponseException, SttpBackend, basicRequest}
 import sttp.model.{HeaderNames, MediaType, Uri}
 
 abstract class RestService[F[_] : Async] {
@@ -35,75 +35,65 @@ abstract class RestService[F[_] : Async] {
       baseRequest
         .get(url)
         .response(asJson[Rs])
-        .send(backend).flatMap { response =>
+        .send(backend)
+        .flatMap { response =>
           response.code match {
             case code if code.isSuccess =>
               response.body match {
                 case Right(data) => data.pure
                 case Left(err) =>
-                  RestClientError(err.getMessage).raiseError
+                  RestClientError(url, err.getMessage).raiseError
               }
             case _ =>
-              response.body match {
-                case Right(data) => RestClientError(data.toString).raiseError
-                case Left(HttpError(responseBody, statusCode)) =>
-
-                  response.contentType match {
-                    case Some(content) if content == MediaType.ApplicationJson.toString() =>
-                      import io.circe.generic.auto._
-                      decode[Json](responseBody)
-                        .fold(err => {
-                          println(responseBody.asJson)
-                          err.printStackTrace()
-                          RestClientError(s"Response could not be serialized to IntuitErrorResponse for Get $url: ${err.getMessage}").raiseError
-                        },
-                          iResp => {
-                            val errorMessagesOrError = ((iResp \\ "Detail") ++ (iResp \\ "detail") ++ (iResp \\ "Message") ++ (iResp \\ "message")).traverse {
-                              _.as[Option[String]]
-                            }
-
-                            errorMessagesOrError match {
-                              case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None).raiseError
-                              case Right(v) => 
-                                val str = v.flatten.toString()
-                                IntuitResponseError(url, statusCode, str, time = None, None).raiseError
-                            }
-                          })
-
-                    case _ => IntuitResponseError(url, statusCode, responseBody, None, None).raiseError
-                  }
-              }
+              handleErrorResponse(url, response, None)
           }
         }
     }
 
-  protected def post[Rq: Encoder](body: Rq, url: Uri): F[Unit] =
+  private def handleErrorResponse[Rs: Decoder](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Rs]], request: Option[Json]): F[Rs] = {
+    response.body match {
+      case Right(data) => RestClientError(url, data.toString).raiseError
+      case Left(HttpError(responseBody, statusCode)) =>
+        if (responseBody.isBlank)
+          IntuitResponseError(url, statusCode, List.empty, None, None).raiseError
+        else
+          response.contentType match {
+            case Some(content) if content == MediaType.ApplicationJson.toString() =>
+              decode[Json](responseBody)
+                .fold(err => {
+                  RestClientError(url,
+                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.spaces2}").getOrElse("")}"
+                  ).raiseError
+                },
+                  iResp => {
+                    val errorMessagesOrError = ((iResp \\ "Detail") ++ (iResp \\ "detail") ++ (iResp \\ "Message") ++ (iResp \\ "message")).traverse {
+                      _.as[Option[String]]
+                    }
+
+                    errorMessagesOrError match {
+                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None).raiseError
+                      case Right(v) =>
+                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None).raiseError
+                    }
+                  })
+            case _ => IntuitResponseError(url, statusCode, responseBody, None, None).raiseError
+          }
+    }
+  }
+
+  protected def post[Rq: Encoder, Rs: Decoder](body: Rq, url: Uri): F[Rs] =
     backend
       .use { backend =>
+        val requestBody = body.asJson
         baseRequest
           .post(url)
-          .body(body.asJson)
+          .body(requestBody)
+          .response(asJson[Rs])
           .send(backend)
           .flatMap { response =>
             response.code match {
-              case code if code.isSuccess =>
-                ().pure
-
-              case _ =>
-                response.body match {
-                  case Right(data) => RestClientError(data).raiseError
-                  case Left(errorStr) =>
-
-                    response.contentType match {
-                      case Some(content) if content == MediaType.ApplicationJson.toString() =>
-                        import io.circe.generic.auto._
-                        decode[IntuitErrorResponse](errorStr)
-                          .fold(err => RestClientError(s"Response could not be serialized to IntuitErrorResponse for Get $url: ${err.getMessage}").raiseError,
-                            iResp => IntuitResponseError(url, response.code, iResp.Fault.Error, time = iResp.time, None).raiseError)
-
-                      case _ => IntuitResponseError(url, response.code, errorStr, None, body.asJson.spaces2.some).raiseError
-                    }
-                }
+              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage).raiseError, _.pure)
+              case _ => handleErrorResponse(url, response, requestBody.some)
             }
           }
       }

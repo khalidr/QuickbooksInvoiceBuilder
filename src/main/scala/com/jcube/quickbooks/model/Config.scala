@@ -1,17 +1,20 @@
 package com.jcube.quickbooks.model
 
-import cats.implicits.toBifunctorOps
-import com.jcube.quickbooks.model.Config.{Auth, Cookie}
+import cats.syntax.either._
+import com.jcube.quickbooks.model.Config.{Auth, BatchSize, Cookie, RealmId}
 import com.typesafe.config.ConfigFactory
+import io.estatico.newtype.macros.newtype
 import sttp.model.Uri
 
 import scala.io.Source
 
-case class Config(authorization: Auth, cookie: Cookie, auditUrl: Uri, itemUri: Uri, accountUri: Uri, invoiceUrl: Uri)
+case class Config(realmId: RealmId, authorization: Auth, cookie: Cookie, auditUrl: Uri, itemUri: Uri, accountUri: Uri, invoiceUrl: Uri, batchSize: BatchSize)
 
 object Config {
-  case class Auth(value: String) extends AnyVal
-  case class Cookie(value: String) extends AnyVal
+  @newtype case class Auth(value: String)
+  @newtype case class Cookie(value: String)
+  @newtype case class RealmId(value: String)
+  @newtype case class BatchSize(value: Int)
 
   def load(): Either[AppError, Config] = {
     val configFac = ConfigFactory.load()
@@ -25,12 +28,14 @@ object Config {
     }
 
     val errorOr = for {
-      auditUrl <- Uri.parse( configFac.getString("app.auditUrl"))
+      realm <- Either.catchNonFatal(configFac.getString("app.realmId")).leftMap(_.getMessage)
+      auditUrl <- Uri.parse( configFac.getString("app.audit.url"))
       accountUrl <- Uri.parse(configFac.getString("app.online.accountUrl"))
       itemUrl <-  Uri.parse(configFac.getString("app.online.itemUrl"))
       invoiceUrl <- Uri.parse(configFac.getString("app.online.invoiceUrl"))
+      batchSize <- Either.catchNonFatal(configFac.getInt("app.audit.batchSize")).leftMap(_.getMessage)
     } yield {
-      Config(auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl)
+      Config(RealmId(realm), auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl, BatchSize(batchSize))
     }
 
     errorOr.leftMap(LoadError)

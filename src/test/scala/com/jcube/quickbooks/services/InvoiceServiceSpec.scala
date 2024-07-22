@@ -2,12 +2,12 @@ package com.jcube.quickbooks.services
 
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okForContentType, urlPathEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, urlPathEqualTo}
 import com.jcube.quickbooks.model.online.Invoice
 import com.jcube.quickbooks.services.InvoiceServiceSpec.invoiceJson
-import sttp.model.{HeaderNames, MediaType, StatusCode}
-import io.circe.literal._
 import io.circe.generic.auto._
+import io.circe.literal._
+import sttp.model.StatusCode
 
 class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
   val pathSegment: String = config.invoiceUrl.pathSegments.toString

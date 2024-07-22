@@ -5,7 +5,7 @@ import cats.effect.kernel.Async
 import cats.implicits.catsSyntaxApplicativeId
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Invoice
-import io.circe.{Decoder, Encoder, Json}
+import io.circe.Encoder
 
 //see https://developer.intuit.com/app/developer/qbo/docs/workflows/create-an-invoice
 trait InvoiceService[F[_]] {

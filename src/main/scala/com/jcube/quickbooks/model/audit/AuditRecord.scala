@@ -206,7 +206,7 @@ case class What(
                  defaultEventDescription: String,
                  entity: Entity,
                  entityType: String,
-                 //eventType: String,
+                 eventType: String,
                  extractedFields: Map[String, String],
                  groupEventType: String,
                  id: String,

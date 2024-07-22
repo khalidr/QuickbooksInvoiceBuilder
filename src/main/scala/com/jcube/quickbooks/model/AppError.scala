@@ -16,7 +16,7 @@ sealed abstract class AppError(message: Option[String]) extends Throwable(messag
 
 case class EmptyId(kind: String, auditRecordId: String) extends AppError(Some(s"$kind Id for auditRecord $auditRecordId was empty"))
 
-case class RestClientError(msg: String) extends AppError(Some(msg))
+case class RestClientError(url: Uri, msg: String) extends AppError(Some(msg))
 
 case class LoadError(msg: String) extends AppError(Some(msg))
 
