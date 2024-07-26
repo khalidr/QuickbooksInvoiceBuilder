@@ -12,8 +12,8 @@ case class Item(
                 // MetaData: MetaData
                )
 
-case class ItemRecord(Item: Item, time: String)
+case class ItemResponse(Item: Item, time: String)
 
-object ItemRecord {
+object ItemResponse {
   @newtype case class ItemId(value: String)
 }

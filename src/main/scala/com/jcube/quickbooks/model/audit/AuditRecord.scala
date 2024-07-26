@@ -159,15 +159,18 @@ case class Transaction(
 case class Links(paymentLinks: List[PaymentLink])
 
 case class PaymentLink(
-                        //                        amount: Double,
+                                                amount: Double,
                         //                        linkId: String,
                         //                        linkType: String,
                         //                        id: String,
                         transactionId: String,
                         //                        transactionSequence: Int,
                         //                        createDateTime: LocalDateTime,
-                        //                        sourceColumn: String
+                                                sourceColumn: String
                       )
+object PaymentLink {
+  val PaymentSourceColumn = "PAYMENT"
+}
 
 case class AdditionalInfo(
                            firmId: String,

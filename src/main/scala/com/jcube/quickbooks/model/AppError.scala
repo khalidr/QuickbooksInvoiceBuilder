@@ -1,5 +1,6 @@
 package com.jcube.quickbooks.model
 
+import cats.data.NonEmptyList
 import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.online.FaultError
 import sttp.model.{StatusCode, Uri}
@@ -14,7 +15,14 @@ sealed abstract class AppError(message: Option[String]) extends Throwable(messag
 //
 //case class AccountNotFound(id: String) extends AppError(Some(s"Account with Id $id not found"))
 
-case class EmptyId(kind: String, auditRecordId: String) extends AppError(Some(s"$kind Id for auditRecord $auditRecordId was empty"))
+case class AppErrors(errors: NonEmptyList[AppError]) extends Throwable(errors.map(_.getMessage).toList.mkString(": "))
+
+case class EmptyId(kind: String, auditRecordId: Option[String])
+  extends AppError(Some(s"Id for $kind was empty. ${auditRecordId.map(id => s"auditRecord transactionId = $id").getOrElse("")} "))
+
+case class GeneralError(msg: String) extends AppError(msg.some)
+
+case class EntityNotFound(kind: String, id: String) extends AppError(Some(s"'$kind' Id with value $id was not found'"))
 
 case class RestClientError(url: Uri, msg: String) extends AppError(Some(msg))
 
@@ -26,5 +34,5 @@ case class IntuitResponseError(url: Uri, status: StatusCode, errors: String, tim
 
 object IntuitResponseError {
   def apply(url: Uri, status: StatusCode, errors: List[FaultError], time: Option[ZonedDateTime], requestBody: Option[String]): IntuitResponseError =
-     IntuitResponseError(url, status, errors.mkString(": "), time, requestBody)
+    IntuitResponseError(url, status, errors.mkString(": "), time, requestBody)
 }

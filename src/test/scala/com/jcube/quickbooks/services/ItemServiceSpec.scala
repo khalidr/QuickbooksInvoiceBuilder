@@ -1,7 +1,7 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.IO
-import com.jcube.quickbooks.model.online.ItemRecord
+import com.jcube.quickbooks.model.online.ItemResponse
 import com.jcube.quickbooks.model.Config.{Auth, Cookie}
 import com.typesafe.config.ConfigFactory
 import org.scalatest.EitherValues
@@ -14,7 +14,7 @@ import cats.effect.testing.scalatest.AsyncIOSpec
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlEqualTo, urlPathEqualTo, urlPathMatching}
 import com.jcube.quickbooks.model.{AppError, Config, IntuitResponseError}
-import com.jcube.quickbooks.model.online.ItemRecord.ItemId
+import com.jcube.quickbooks.model.online.ItemResponse.ItemId
 import com.jcube.quickbooks.services.Resources.singleItemJson
 import io.circe.generic.auto.exportDecoder
 import org.scalatest.matchers.should.Matchers

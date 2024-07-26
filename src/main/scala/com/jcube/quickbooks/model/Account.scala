@@ -24,7 +24,7 @@ case class Account(
  //                   SubAccount: Boolean
                   )
 
-case class AccountRecord(Account: Account, time: ZonedDateTime)
+case class AccountResponse(Account: Account, time: ZonedDateTime)
 
 
 object Account {

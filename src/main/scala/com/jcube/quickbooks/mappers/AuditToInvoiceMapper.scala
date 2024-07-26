@@ -5,11 +5,10 @@ import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, ca
 import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
-import com.jcube.quickbooks.model.audit.{AuditRecord, Line, Transaction}
-import com.jcube.quickbooks.model.online.ItemRecord.ItemId
-import com.jcube.quickbooks.model.online.LinkedTxn.TxnType.Payment
-import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRecord, ItemRef, LinkedTxn, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
-import com.jcube.quickbooks.model.{AccountRecord, EmptyId}
+import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
+import com.jcube.quickbooks.model.online.ItemResponse.ItemId
+import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemResponse, ItemRef, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.{AccountResponse, EmptyId}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 import com.typesafe.scalalogging.LazyLogging
 
@@ -31,24 +30,23 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       invoiceLines <- invoiceItemLinesF
       taxLines <- taxLinesF
     } yield
-      Invoice(
-        DocNumber = transaction.referenceNumber,
-        //LinkedTxn = buildLinkedTxns(transaction), //todo this may need to be set using the UPDATE api
-        Line = invoiceLines,
-        CustomerRef =
+      Invoice.create(
+        docNumber = transaction.referenceNumber,
+        line = invoiceLines,
+        customerRef =
           CustomerRef(
             name = entity.TX_NAME,
             value = transaction.contactId
           ),
-        TxnTaxDetail = TxnTaxDetail(
+        txnTaxDetail = TxnTaxDetail(
           TaxLine = taxLines
         )
       )
   }
 
   private[mappers] def buildInvoiceLine(auditLine: Line): F[InvoiceLine] = for {
-    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id).raiseError)
-    item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
+    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id.some).raiseError)
+    item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id.some).raiseError)
   } yield
     InvoiceLine(
       DetailType = DetailType.SalesItemLineDetail,
@@ -65,9 +63,9 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
           TaxRateRef = TaxRateRef(rateId.toString)
         )
       ).pure
-    }.getOrElse(EmptyId("taxRateId", transactionId).raiseError)
+    }.getOrElse(EmptyId("taxRateId", transactionId.some).raiseError)
 
-  private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountRecord, itemRecord: ItemRecord): SalesItemLineDetail = {
+  private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountResponse, itemRecord: ItemResponse): SalesItemLineDetail = {
     SalesItemLineDetail(
       ItemRef = ItemRef(
         name = itemRecord.Item.FullyQualifiedName,
@@ -82,12 +80,12 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
     )
   }
 
-  /*
-  Links to payments applied to an Invoice object are returned in the response with LinkedTxn.TxnType set to Payment. Links to Payment transactions are established within the QuickBooks UI, only, and are available as read-only at the API level.
-   */
-  private[mappers] def buildLinkedTxns(transaction: Transaction) = {
-    transaction.links.toList.flatMap(_.paymentLinks).map { link =>
-      LinkedTxn(link.transactionId, Payment)
-    }
-  }
+  //  /*
+  //  Links to payments applied to an Invoice object are returned in the response with LinkedTxn.TxnType set to Payment. Links to Payment transactions are established within the QuickBooks UI, only, and are available as read-only at the API level.
+  //   */
+  //  private[mappers] def buildLinkedTxns(transaction: Transaction) = {
+  //    transaction.links.toList.flatMap(_.paymentLinks).map { link =>
+  //      LinkedTxn(InvoiceIdlink.transactionId, Payment)
+  //    }
+  //  }
 }

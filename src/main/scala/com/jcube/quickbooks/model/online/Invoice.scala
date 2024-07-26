@@ -1,12 +1,10 @@
 package com.jcube.quickbooks.model.online
 
 
-import com.jcube.quickbooks.model.online.LinkedTxn.TxnType
+import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import enumeratum._
-import io.circe.generic.semiauto._
+import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
-
-import java.time.{LocalDate, ZonedDateTime}
 
 case class QueryResponse(
                           invoice: List[Invoice],
@@ -26,6 +24,7 @@ case class Invoice(
                     //                    syncToken: String,
                     //                    metaData: MetaData,
                     //                    customField: List[CustomField],
+                    Id: Option[InvoiceId],
                     DocNumber: String,
                     //                    txnDate: String,
                     //                    currencyRef: CurrencyRef,
@@ -58,20 +57,6 @@ case class CurrencyRef(
                         name: String
                       )
 
-case class LinkedTxn(
-                      txnId: String,
-                      txnType: TxnType
-                    )
-
-object LinkedTxn {
-  sealed trait TxnType extends EnumEntry
-
-  object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
-    case object Payment extends TxnType
-
-    override def values: IndexedSeq[TxnType] = findValues
-  }
-}
 
 case class Line(
                  //id: Option[String],
@@ -156,5 +141,23 @@ object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
 }
 
 object Invoice {
+  def create(
+              docNumber: String,
+              line: List[Line],
+              txnTaxDetail: TxnTaxDetail,
+              customerRef: CustomerRef,
+            ) = new Invoice(
+    Id = None,
+    Line = line,
+    DocNumber = docNumber,
+    TxnTaxDetail = txnTaxDetail,
+    CustomerRef = customerRef
+  )
+
   @newtype case class InvoiceId(value: String)
+  object InvoiceId {
+    implicit val decoder: Decoder[InvoiceId] = (c: HCursor) => c.as[String].map(InvoiceId.apply)
+    implicit val encoder: Encoder[InvoiceId] = (a: InvoiceId) => Json.fromString(a.value)
+
+  }
 }

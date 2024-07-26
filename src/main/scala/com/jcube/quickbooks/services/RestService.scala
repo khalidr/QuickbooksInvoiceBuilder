@@ -14,7 +14,7 @@ import io.circe.syntax._
 import io.circe.{Decoder, Encoder, Json}
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
-import sttp.client3.{HttpError, Response, ResponseException, SttpBackend, basicRequest}
+import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, basicRequest}
 import sttp.model.{HeaderNames, MediaType, Uri}
 
 abstract class RestService[F[_] : Async] {
@@ -53,6 +53,7 @@ abstract class RestService[F[_] : Async] {
   private def handleErrorResponse[Rs: Decoder](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Rs]], request: Option[Json]): F[Rs] = {
     response.body match {
       case Right(data) => RestClientError(url, data.toString).raiseError
+      case Left(DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body").raiseError
       case Left(HttpError(responseBody, statusCode)) =>
         if (responseBody.isBlank)
           IntuitResponseError(url, statusCode, List.empty, None, None).raiseError
@@ -81,7 +82,7 @@ abstract class RestService[F[_] : Async] {
     }
   }
 
-  protected def post[Rq: Encoder, Rs: Decoder](body: Rq, url: Uri): F[Rs] =
+  protected def post[Rq, Rs](body: Rq, url: Uri)(implicit rq: Encoder[Rq], rs: Decoder[Rs]): F[Rs] =
     backend
       .use { backend =>
         val requestBody = body.asJson
@@ -98,4 +99,23 @@ abstract class RestService[F[_] : Async] {
           }
       }
 
+  protected def post[Rq](body: Rq, url: Uri)(implicit rq: Encoder[Rq]): F[Unit] =
+    backend
+      .use { backend =>
+        val requestBody = body.asJson
+        baseRequest
+          .post(url)
+          .body(requestBody)
+          .send(backend)
+          .flatMap { response =>
+            response.code match {
+              case code if code.isSuccess => ().pure
+              case _ =>
+                response.body match {
+                  case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some).raiseError
+                  case Right(_) => ().pure
+                }
+            }
+          }
+      }
 }
