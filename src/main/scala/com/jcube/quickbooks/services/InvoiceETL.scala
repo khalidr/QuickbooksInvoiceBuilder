@@ -1,15 +1,19 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import cats.syntax.either._
 import com.jcube.quickbooks.mappers.{AuditToInvoiceMapper, AuditToPaymentLineMapper}
-import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords, Entity}
+import com.jcube.quickbooks.model.Config
+import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
+import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords, Entity, PageInfo}
+import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceAndPayment, SlimPayment}
-import io.circe.parser._
 import io.circe.syntax.EncoderOps
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-import scala.io.Source
+import java.time.ZonedDateTime
 
 /*
 Production servers
@@ -22,55 +26,115 @@ https://developer.intuit.com/app/developer/qbo/docs/learn/rest-api-features
  */
 trait InvoiceETL[F[_]] {
 
-  protected def extract(): F[AuditRecords]
+  protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])]
 
-  protected def transform(auditRecords: AuditRecords): F[List[InvoiceAndPayment]]
+  protected def transform(auditRecords: List[AuditRecords]): F[List[InvoiceAndPayment[F]]]
 
-  protected def load(invoices: List[InvoiceAndPayment]): F[Unit]
+  protected def load(invoices: List[InvoiceAndPayment[F]]): F[Unit]
 
   def run(): F[Unit]
 }
 
 object InvoiceETL {
-  def apply[F[_] : Async](itemService: ItemService[F],
+  def apply[F[_] : Async](config: Config,
+                          itemService: ItemService[F],
                           accountService: AccountService[F],
                           invoiceService: InvoiceService[F],
-                          paymentService: PaymentService[F]): InvoiceETL[F] = new InvoiceETL[F] {
+                          paymentService: PaymentService[F],
+                          auditRecordService: AuditRecordService[F]): InvoiceETL[F] = new InvoiceETL[F] {
+    implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
+
+    //private val dateRange = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-05T03:59:59.000Z"))
+    private val dateRange = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-03T04:00:00.000Z"))
 
     //todo should be best effort, so recover from failures
     private val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService).map(_)
 
-    private def toPaymentLineFn(entity: Entity): Invoice.InvoiceId => List[SlimPayment] = new AuditToPaymentLineMapper().map(entity, _)
+    private def toPaymentLineFn(entity: Entity): Invoice.InvoiceId => F[List[SlimPayment]] = new AuditToPaymentLineMapper().map(entity, _)
 
     //todo we need to only take the first for each "what.id"
-    override protected def extract(): F[AuditRecords] = {
+    override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
       //val source = Source.fromFile("audit.json")
       //val source = Source.fromFile("audit_log_38469.json")
-      val source = Source.fromFile("audit_log_38672_complex.json")
+      /*val source = Source.fromFile("audit_log_38672_complex.json")
       val jsonStr = source.getLines().mkString("\n")
       source.close()
-      decode[AuditRecords](jsonStr).liftTo
+      decode[AuditRecords](jsonStr).liftTo*/
+      auditRecordService.getDeletedIds(dateRange, offset).flatMap(auditRecordService.getDeletedInvoices(_, dateRange.upperBound))
     }
 
-    override protected def transform(auditRecords: AuditRecords): F[List[InvoiceAndPayment]] =
-      auditRecords.logs.traverse { auditRecord =>
-        toInvoiceFn(auditRecord).map(invoice => InvoiceAndPayment(invoice, toPaymentLineFn(auditRecord.what.entity)))
+    override protected def transform(auditRecords: List[AuditRecords]): F[List[InvoiceAndPayment[F]]] = {
+      def transform(auditRecords: AuditRecords): F[List[InvoiceAndPayment[F]]] = auditRecords.logs.traverse { auditRecord =>
+        toInvoiceFn(auditRecord)
+          .redeem(
+            { err =>
+              logger.warn(err)(s"Transformation failed for AuditRecord ${auditRecord.what.id.value}, doc_num ${auditRecord.what.entity.DOC_NUM}")
+              Nil
+            },
+            { invoice => List(InvoiceAndPayment(invoice, toPaymentLineFn(auditRecord.what.entity))) })
+      }.map(_.flatten)
+
+      auditRecords.map(transform).sequence.map(_.flatten)
+    }
+
+    override protected def load(invoices: List[InvoiceAndPayment[F]]): F[Unit] =
+      invoices.traverse { case InvoiceAndPayment(invoice, createPaymentFn) =>
+        loadInvoice(invoice, createPaymentFn)
+      }.void
+
+    private def loadInvoice(invoice: Invoice, createPaymentFn: InvoiceId => F[List[SlimPayment]]): F[Unit] = {
+      val resultF = for {
+        invoiceId <- invoiceService.create(invoice)
+        payments <- createPaymentFn(invoiceId)
+        _ <- paymentService.update(payments)
+      } yield ()
+
+      resultF.recover {
+        case err =>
+          logger.warn(err)(s"Load failed for AuditRecord with doc_num ${invoice.DocNumber}")
+          ()
+      }
+/*
+      import io.circe.generic.auto._
+      logger.info(invoice.asJson.spaces2)
+
+      ().pure*/
+    }
+
+    override def run(): F[Unit] = {
+
+      def loop(offset: AuditRequestOffset, pageInfo: Option[PageInfo]): F[Option[PageInfo]] = {
+        //loop if its the first time or there is still more to fetch
+        logger.info(pageInfo.toString)
+        pageInfo match {
+          case None =>
+            run(offset).flatMap {
+              case p@PageInfo(totalLogs, startIndex, _) =>
+                if (startIndex < totalLogs)
+                  loop(AuditRequestOffset(startIndex + config.batchSize.value), p.some)
+                else Option.empty[PageInfo].pure
+            }
+
+          case Some(PageInfo(totalLogs, startIndex, _)) if startIndex + config.batchSize.value < totalLogs =>
+            run(offset).flatMap {
+              case p@PageInfo(totalLogs, startIndex, _) =>
+                if (startIndex < totalLogs)
+                  loop(AuditRequestOffset(startIndex + config.batchSize.value), p.some)
+                else Option.empty[PageInfo].pure
+            }
+
+          case _ => Option.empty[PageInfo].pure
+        }
       }
 
-    //todo should be best effort, so recover from failures
-    override protected def load(invoices: List[InvoiceAndPayment]): F[Unit] =
-      invoices.traverse { case InvoiceAndPayment(invoice, createPayment) =>
-        invoiceService.create(invoice).flatMap { invoiceId =>
-          val pmt = createPayment(invoiceId)
-          paymentService.update(pmt)
-        }
-      }.map(_.void)
+      loop(AuditRequestOffset.Zero, None).void
+    }
 
-    override def run(): F[Unit] =
-      for {
-        auditRecords <- extract()
-        invoices <- transform(auditRecords)
-        _ <- load(invoices)
-      } yield ()
+    protected def run(offset: AuditRequestOffset): F[PageInfo] = for {
+      pageInfoWithAuditRecords <- extract(offset)
+      (pageInfo, auditRecords) = pageInfoWithAuditRecords
+      invoices <- transform(auditRecords)
+      _ <- load(invoices)
+    } yield pageInfo
   }
 }

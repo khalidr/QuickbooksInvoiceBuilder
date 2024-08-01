@@ -7,28 +7,27 @@ import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
 import com.jcube.quickbooks.model.online.ItemResponse.ItemId
-import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemResponse, ItemRef, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
-import com.jcube.quickbooks.model.{AccountResponse, EmptyId}
+import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.{AccountResponse, EmptyId, MappingError}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
-import com.typesafe.scalalogging.LazyLogging
 
 
-class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F], itemService: ItemService[F]) extends LazyLogging {
+class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F], itemService: ItemService[F]) {
 
   def map(auditRecord: AuditRecord): F[Invoice] = {
     val entity = auditRecord.what.entity
     val transaction = entity.TRANSACTION
 
-    val taxAuditLines = transaction.lines.filter(_.detailType.contains(TAX))
-    val productAuditLines = transaction.lines.filter(_.`type`.contains(PRODUCT))
+    val taxAuditLines = transaction.toList.flatMap(_.lines.filter(_.detailType.contains(TAX)))
+    val productAuditLines = transaction.toList.flatMap(_.lines.filter(_.`type`.contains(PRODUCT)))
 
     // todo potential optimization using parallel threads
     val invoiceItemLinesF = productAuditLines.map(buildInvoiceLine).sequence
-    val taxLinesF = taxAuditLines.map(buildInvoiceLineFromTax(_, transaction.id)).sequence
 
     for {
       invoiceLines <- invoiceItemLinesF
-      taxLines <- taxLinesF
+      transaction <- transaction.map(_.pure).getOrElse(MappingError(s"No transactions for auditRecord ${auditRecord.what.id}").raiseError)
+      taxLines <- taxAuditLines.map(buildInvoiceLineFromTax(_, transaction.id)).sequence
     } yield
       Invoice.create(
         docNumber = transaction.referenceNumber,

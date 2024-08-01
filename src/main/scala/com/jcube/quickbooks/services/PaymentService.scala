@@ -31,7 +31,7 @@ object PaymentService {
           val updatedPayment = existingPaymentResponse.Payment.copy(Line = existingPaymentResponse.Payment.Line :+ paymentLine)
           update(updatedPayment)
         }
-      }.map(_.void)
+      }.void
     }
   }
 }

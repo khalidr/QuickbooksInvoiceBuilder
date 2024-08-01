@@ -1,13 +1,22 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.Async
+import cats.implicits.{toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.Config
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, DELETE, EDIT}
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
-import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest}
+import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import io.circe.{Decoder, Encoder}
 
+import java.time.ZonedDateTime
+
 trait AuditRecordService[F[_]] {
-  def get(range: DateRange, offset: AuditRequestOffset): F[AuditRecords]
+  def getDeletedIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds]
+
+  def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords]
+
+  def getDeletedInvoices(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])]
 }
 
 object AuditRecordService {
@@ -16,9 +25,32 @@ object AuditRecordService {
     new RestService[F] with AuditRecordService[F] {
       override protected def config: Config = cfg
 
-      override def get(range: DateRange, offset: AuditRequestOffset): F[AuditRecords] = {
-        val request = AuditRequest(config, range, offset)
-        post(request, config.auditUrl)
+      override def getDeletedIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds] = {
+        val request = AuditRequest.forRange(config, range, offset, DELETE)
+        val value = post[AuditRequest, AuditRecords](request, config.auditUrl)
+
+        value.map {records =>
+          AuditIds(records.pageInfo, records.logs.map(_.what.id))
+        }
       }
+
+      override def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
+        val request = AuditRequest.forId(cfg, id, until)
+        post[AuditRequest, AuditRecords](request, config.auditUrl).map {
+          auditRecords =>
+            auditRecords.copy(logs =
+              auditRecords
+                .logs
+                .find(l =>
+                  List(ADD, EDIT).map(_.entryName).contains(l.what.eventType) && l.what.entity.TRANSACTION.nonEmpty
+                ).toList
+            )
+        }
+      }
+
+      override def getDeletedInvoices(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
+        ids.auditIds.traverse { auditId =>
+          getDeletedInvoice(auditId, until)
+        }.map(ids.pageInfo -> _)
     }
 }

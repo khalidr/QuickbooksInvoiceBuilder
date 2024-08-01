@@ -9,7 +9,7 @@ import java.time.ZonedDateTime
 
 sealed abstract class AppError(message: Option[String]) extends Throwable(message.getOrElse(""))
 
-//case class MappingError(msg: String) extends AppError(Some(msg))
+case class MappingError(msg: String) extends AppError(Some(msg))
 //
 //case class ItemNotFound(id: String) extends AppError(Some(s"Item with Id $id not found"))
 //

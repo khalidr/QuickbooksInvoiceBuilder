@@ -2,4 +2,4 @@ package com.jcube.quickbooks.model.online
 
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 
-case class InvoiceAndPayment(invoice: Invoice, paymentFn: InvoiceId => List[SlimPayment])
+case class InvoiceAndPayment[F[_]](invoice: Invoice, paymentFn: InvoiceId => F[List[SlimPayment]])

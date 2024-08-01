@@ -1,12 +1,17 @@
 package com.jcube.quickbooks.model.audit
 
+import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.Config.RealmId
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, EDIT}
+import com.jcube.quickbooks.model.audit.What.AuditId
+import enumeratum.{CirceEnum, Enum, EnumEntry}
 import io.circe.generic.semiauto.deriveEncoder
 import io.circe.{Encoder, Json}
 import io.estatico.newtype.macros.newtype
 
-import java.time.ZonedDateTime
+import java.time.{Instant, ZoneOffset, ZonedDateTime}
 
 case class AuditRequest(
                          realmId: RealmId,
@@ -17,10 +22,10 @@ case class AuditRequest(
                          toDate: ZonedDateTime,
                          entities: List[String],
                          userIds: List[String],
-                         entityId: String,
+                         entityId: Option[AuditId],
                          listTypeIds: List[String],
                          actionTypeIds: List[String],
-                         eventTypes: List[String],
+                         eventTypes: List[EventType],
                          appAssetId: String,
                          onlyCompleteDocuments: Boolean,
                          exceptionToCloseBookDate: Boolean
@@ -34,11 +39,36 @@ object AuditRequest {
 
   @newtype case class AuditRequestOffset(value: Int)
 
-  def apply(config: Config, range: DateRange, offset: AuditRequestOffset): AuditRequest =
+  object AuditRequestOffset {
+    val Zero: AuditRequestOffset = AuditRequestOffset(0)
+  }
+
+  /** fetches edits and adds for an audit id */
+  def forId(config: Config, auditId: AuditId, until: ZonedDateTime): AuditRequest = {
+    val range = DateRange(ZonedDateTime.ofInstant(Instant.ofEpochMilli(0), ZoneOffset.UTC), until)
+    new AuditRequest(
+      realmId = config.realmId,
+      offset = 0, pageSize = config.batchSize.value, sortOrder = "desc", fromDate = range.lowerBound, toDate = range.upperBound,
+      entities = List("audit_info"), userIds = List.empty, entityId = auditId.some, listTypeIds = List.empty, actionTypeIds = List.empty,
+      eventTypes = List(ADD, EDIT), appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
+    )
+  }
+
+  def forRange(config: Config, range: DateRange, offset: AuditRequestOffset, eventTypes: EventType*): AuditRequest =
     new AuditRequest(
       realmId = config.realmId,
       offset = offset.value, pageSize = config.batchSize.value, sortOrder = "desc", fromDate = range.lowerBound, toDate = range.upperBound,
-      entities = List("audit_info"), userIds = List.empty, entityId = "", listTypeIds = List.empty, actionTypeIds = List.empty,
-      eventTypes = List("EDIT", "ADD"), appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
+      entities = List("audit_info"), userIds = List.empty, entityId = None , listTypeIds = List.empty, actionTypeIds = List.empty,
+      eventTypes = eventTypes.toList, appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
     )
+
+  sealed trait EventType extends EnumEntry
+
+  object EventType extends Enum[EventType] with CirceEnum[EventType] {
+    case object EDIT extends EventType
+    case object ADD extends EventType
+    case object DELETE extends EventType
+
+    override def values = findValues
+  }
 }

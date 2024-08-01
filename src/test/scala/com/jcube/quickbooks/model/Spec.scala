@@ -1,20 +1,20 @@
 package com.jcube.quickbooks.model
 
-import com.jcube.quickbooks.model.audit.AuditRecords
+import com.jcube.quickbooks.model.audit.{AuditRecords, DetailType}
 import com.jcube.quickbooks.model.audit.DetailType.TAX
-import com.jcube.quickbooks.model.audit.DetailType
+import io.circe.generic.auto._
 import io.circe.parser._
+import org.scalatest.OptionValues.convertOptionToValuable
 import org.scalatest._
 import org.scalatest.flatspec._
 import org.scalatest.matchers.should.Matchers
-import enumeratum._
 
 import scala.io.Source
 
 class Spec extends AnyFlatSpec with Matchers with EitherValues {
 
   it should "parse an auditRecord" in {
-    val source = Source.fromFile("random_audit.json")
+    val source = Source.fromFile("audit.json")
     val jsonStr = source.mkString
     source.close()
 
@@ -22,21 +22,26 @@ class Spec extends AnyFlatSpec with Matchers with EitherValues {
     val records = recordsOrError.value
 
     println("******************** what.entity.TRANSACTION.`type`")
-    println(records.logs.map(_.what.entity.TRANSACTION.`type`).distinct.mkString("\n"))
+    println(records.logs.map(_.what.entity.TRANSACTION.value.`type`).distinct.mkString("\n"))
     println("******************** what.eventType")
     println(records.logs.map(_.what.eventType).distinct.mkString("\n"))
     println("******************** line types")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.lines.map(_.`type`)).flatten.distinct)
+    println(records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.`type`)).flatten.distinct)
     println("******************** line detailTypes")
-    records.logs.flatMap(_.what.entity.TRANSACTION.lines.map(_.detailType)).flatten.distinct shouldBe List(TAX)
+    records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.detailType)).flatten.distinct shouldBe List(TAX)
     println("******************** itemRateType")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.lines.map(_.itemRateType)).flatten.distinct)
+    println(records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.itemRateType)).flatten.distinct)
+    println("******************** LIST_TYPE_ID")
+    //println(records.logs.map(_.what.entity.LIST_TYPE_ID).distinct)
+    println("******************** ACTION_TYPE_ID")
+    //println(records.logs.map(_.what.entity.ACTION_TYPE_ID).distinct)
+    println(records.logs.map(_.what.entity.DOC_NUM).distinct)
+
     succeed
   }
 
   it should "parse an enum" in {
     import io.circe.generic.auto._
-    import enumeratum._
 
     val str =
       """

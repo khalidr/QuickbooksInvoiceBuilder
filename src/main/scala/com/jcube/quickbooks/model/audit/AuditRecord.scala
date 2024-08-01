@@ -1,11 +1,12 @@
 package com.jcube.quickbooks.model.audit
 
+import com.jcube.quickbooks.model.audit.What.AuditId
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
-import enumeratum._
+import io.estatico.newtype.macros.newtype
 
-import java.time.{LocalDate, LocalDateTime, ZonedDateTime}
+import java.time.{LocalDate, ZonedDateTime}
 
 
 case class Metadata(
@@ -185,16 +186,16 @@ object AdditionalInfo {
 
 case class Entity(
                    //AGENT_ID: Option[String],
-//                   TX_TYPE_ID: String,
-//                   LIST_TYPE_ID: String,
-//                   USER_ID: Option[String],
+                   //TX_TYPE_ID: String,
+                   //LIST_TYPE_ID: String,
+                   //USER_ID: Option[String],
 //                   TX_AMOUNT: String,
-                   TRANSACTION: Transaction,
+                   TRANSACTION: Option[Transaction],
 //                   ADDITIONAL_INFO: Json,
 //                   AUDIT_ID: String,
 //                   CONTEXT_INFORMATION: Json,
 //                   ACTION_TYPE_ID: String,
-//                   ELEMENTID: String,
+                   ELEMENTID: String,
 //                   TX_CURRENCY_TYPE: String,
 //                   TX_DATE: String,
 //                   op_type: String,
@@ -202,7 +203,8 @@ case class Entity(
 //                   TX_ACCOUNT: String,
 //                   LAST_MODIFIED_UTC: String,
 //                   COMPANY_ID: String,
-                   TX_NAME: Option[String]
+                   TX_NAME: Option[String],
+                   DOC_NUM: Option[String]
                  )
 
 case class What(
@@ -212,7 +214,7 @@ case class What(
                  eventType: String,
                  extractedFields: Map[String, String],
                  groupEventType: String,
-                 id: String,
+                 id: AuditId,
                  version: String,
                  realmId: String,
                  intuitTid: String,
@@ -220,6 +222,12 @@ case class What(
                  idempotenceKey: String,
                  documentIsComplete: String
                )
+object What {
+  @newtype case class AuditId(value: String)
+
+  implicit val auditIdDecoder: Decoder[AuditId] = (c: HCursor) => c.as[String].map(AuditId.apply)
+  implicit val auditIdEncoder: Encoder[AuditId] = (a: AuditId) => Json.fromString(a.value)
+}
 
 case class When(
                  createdDate: ZonedDateTime,
@@ -246,7 +254,7 @@ case class AuditRecord(
 
 case class PageInfo(totalLogs: Int, startIndex: Int, size: Int)
 
-case class AuditRecords(logs: List[AuditRecord], pageInfo: Option[PageInfo])
+case class AuditRecords(logs: List[AuditRecord], pageInfo: PageInfo)
 
 sealed trait TransactionLineType extends EnumEntry
 
@@ -291,8 +299,12 @@ object AuditRecords {
   implicit val decoder: Decoder[AuditRecords] =
     (c: HCursor) => for {
       logs <- c.downField("logs").as[List[Json]]
+      pageInfo <- c.downField("pageInfo").as[PageInfo]
       onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
       auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
-    } yield AuditRecords(auditRecords, None)
+    } yield AuditRecords(auditRecords, pageInfo)
 
+  //implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]
 }
+
+case class AuditIds(pageInfo: PageInfo, auditIds: List[AuditId])

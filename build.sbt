@@ -22,7 +22,7 @@ val Versions = new {
   val logback = "1.5.6"
   val scalaTest = "3.2.19"
   val typeSafeConfig = "1.4.3"
-  val scalaLogging = "3.9.5"
+  //val scalaLogging = "3.9.5"
   val wireMock = "3.8.0"
   val scalaxb = "1.12.0"
 }
@@ -48,7 +48,7 @@ libraryDependencies ++= {
     "ch.qos.logback" % "logback-classic" % logback,
     "com.typesafe" % "config" % typeSafeConfig,
     "io.estatico" %% "newtype" % newType,
-    "com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
+    //"com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
     "io.circe" %% "circe-literal" % circeVersion,
 
 
