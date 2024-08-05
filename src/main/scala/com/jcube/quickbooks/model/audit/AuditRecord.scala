@@ -118,8 +118,8 @@ case class Transaction(
                         date: String,
                         homeAmount: Double,
                         homeCostAmount: Double,
-                      //  metadata: Metadata,
-                      //  addresses: List[String],
+                        //  metadata: Metadata,
+                        //  addresses: List[String],
                         customFields: List[String],
                         tagIds: List[String],
                         shippingInfo: Map[String, String],
@@ -160,15 +160,16 @@ case class Transaction(
 case class Links(paymentLinks: List[PaymentLink])
 
 case class PaymentLink(
-                                                amount: Double,
+                        amount: Double,
                         //                        linkId: String,
                         //                        linkType: String,
                         //                        id: String,
                         transactionId: String,
                         //                        transactionSequence: Int,
                         //                        createDateTime: LocalDateTime,
-                                                sourceColumn: String
+                        sourceColumn: String
                       )
+
 object PaymentLink {
   val PaymentSourceColumn = "PAYMENT"
 }
@@ -189,20 +190,20 @@ case class Entity(
                    //TX_TYPE_ID: String,
                    //LIST_TYPE_ID: String,
                    //USER_ID: Option[String],
-//                   TX_AMOUNT: String,
+                   //                   TX_AMOUNT: String,
                    TRANSACTION: Option[Transaction],
-//                   ADDITIONAL_INFO: Json,
-//                   AUDIT_ID: String,
-//                   CONTEXT_INFORMATION: Json,
-//                   ACTION_TYPE_ID: String,
+                   //                   ADDITIONAL_INFO: Json,
+                   //                   AUDIT_ID: String,
+                   //                   CONTEXT_INFORMATION: Json,
+                   //                   ACTION_TYPE_ID: String,
                    ELEMENTID: String,
-//                   TX_CURRENCY_TYPE: String,
-//                   TX_DATE: String,
-//                   op_type: String,
-//                   AUDIT_DATE_TIME: String,
-//                   TX_ACCOUNT: String,
-//                   LAST_MODIFIED_UTC: String,
-//                   COMPANY_ID: String,
+                   //                   TX_CURRENCY_TYPE: String,
+                   //                   TX_DATE: String,
+                   //                   op_type: String,
+                   //                   AUDIT_DATE_TIME: String,
+                   //                   TX_ACCOUNT: String,
+                   //                   LAST_MODIFIED_UTC: String,
+                   //                   COMPANY_ID: String,
                    TX_NAME: Option[String],
                    DOC_NUM: Option[String]
                  )
@@ -222,6 +223,7 @@ case class What(
                  idempotenceKey: String,
                  documentIsComplete: String
                )
+
 object What {
   @newtype case class AuditId(value: String)
 
@@ -295,16 +297,17 @@ object AuditRecords {
 
   import cats.implicits._
   import io.circe.generic.auto._
+  val auditRecordsWithTransactionsDecoder: Decoder[AuditRecords] = {
+    (c: HCursor) =>
+      for {
+        logs <- c.downField("logs").as[List[Json]]
+        pageInfo <- c.downField("pageInfo").as[PageInfo]
+        onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
+        auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
+      } yield AuditRecords(auditRecords, pageInfo)
+  }
 
-  implicit val decoder: Decoder[AuditRecords] =
-    (c: HCursor) => for {
-      logs <- c.downField("logs").as[List[Json]]
-      pageInfo <- c.downField("pageInfo").as[PageInfo]
-      onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
-      auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
-    } yield AuditRecords(auditRecords, pageInfo)
-
-  //implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]
+  implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]
 }
 
 case class AuditIds(pageInfo: PageInfo, auditIds: List[AuditId])

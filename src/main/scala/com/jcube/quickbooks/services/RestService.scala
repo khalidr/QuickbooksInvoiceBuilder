@@ -2,7 +2,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.effect.kernel.Resource
-import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
+import cats.implicits.{catsSyntaxOptionId, none, toTraverseOps}
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -42,7 +42,7 @@ abstract class RestService[F[_] : Async] {
               response.body match {
                 case Right(data) => data.pure
                 case Left(err) =>
-                  RestClientError(url, err.getMessage).raiseError
+                  RestClientError(url, err.getMessage, err.some).raiseError
               }
             case _ =>
               handleErrorResponse(url, response, None)
@@ -52,18 +52,18 @@ abstract class RestService[F[_] : Async] {
 
   private def handleErrorResponse[Rs: Decoder](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Rs]], request: Option[Json]): F[Rs] = {
     response.body match {
-      case Right(data) => RestClientError(url, data.toString).raiseError
-      case Left(DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body").raiseError
-      case Left(HttpError(responseBody, statusCode)) =>
+      case Right(data) => RestClientError(url, data.toString, None).raiseError
+      case Left(d@DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body", d.some).raiseError
+      case Left(h@HttpError(responseBody, statusCode)) =>
         if (responseBody.isBlank)
-          IntuitResponseError(url, statusCode, List.empty, None, None).raiseError
+          IntuitResponseError(url, statusCode, List.empty, None, None, h.some).raiseError
         else
           response.contentType match {
             case Some(content) if content == MediaType.ApplicationJson.toString() =>
               decode[Json](responseBody)
                 .fold(err => {
                   RestClientError(url,
-                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.spaces2}").getOrElse("")}"
+                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.spaces2}").getOrElse("")}", err.some
                   ).raiseError
                 },
                   iResp => {
@@ -72,12 +72,12 @@ abstract class RestService[F[_] : Async] {
                     }
 
                     errorMessagesOrError match {
-                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None).raiseError
+                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None, e.some).raiseError
                       case Right(v) =>
-                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None).raiseError
+                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None, None).raiseError
                     }
                   })
-            case _ => IntuitResponseError(url, statusCode, responseBody, None, None).raiseError
+            case _ => IntuitResponseError(url, statusCode, responseBody, None, None, None).raiseError
           }
     }
   }
@@ -93,7 +93,7 @@ abstract class RestService[F[_] : Async] {
           .send(backend)
           .flatMap { response =>
             response.code match {
-              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage).raiseError, _.pure)
+              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, _.pure)
               case _ => handleErrorResponse(url, response, requestBody.some)
             }
           }
@@ -112,7 +112,7 @@ abstract class RestService[F[_] : Async] {
               case code if code.isSuccess => ().pure
               case _ =>
                 response.body match {
-                  case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some).raiseError
+                  case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None).raiseError
                   case Right(_) => ().pure
                 }
             }

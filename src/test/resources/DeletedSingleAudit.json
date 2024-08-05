@@ -1,0 +1,60 @@
+{
+  "logs": [
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1332518575",
+          "TX_TYPE_ID": "7",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388896660",
+          "TX_AMOUNT": "90.0000000",
+          "ADDITIONAL_INFO": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"rethink\":false,\"accountantName\":\"Dana Kirkland\"}",
+          "AUDIT_ID": "100500116",
+          "DOC_NUM": "1428053874",
+          "CONTEXT_INFORMATION": "{\"intuitTid\":\"1-66366720-3d9a4f5a537c8a0a3a1c536b\",\"locale\":\"US\",\"userAgent\":\"V3DotNetSDK4.0.0.0\",\"remoteAddress\":\"203.0.113.14\",\"span\":null,\"trace\":null,\"originalAssetId\":null,\"originalAssetAlias\":null,\"qboAuditEnabled\":true,\"language\":\"en\"}",
+          "TX_NAME": "Peter Ashford",
+          "ACTION_TYPE_ID": "5",
+          "ELEMENTID": "32371",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2023-05-30",
+          "op_type": "I",
+          "AUDIT_DATE_TIME": "2024-05-04 09:49:37",
+          "APP_ASSET_ID": "3821321876121796053",
+          "TX_ACCOUNT": "1400 Undeposited Funds",
+          "LAST_MODIFIED_UTC": "2024-05-04 16:49:36.808000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "DELETE",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "32371",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "1-66366720-3d9a4f5a537c8a0a3a1c536b",
+        "isGroup": false,
+        "idempotenceKey": "25_audit_683509921913ab89c4216159f8ef8b17",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2024-05-04T16:49:36.808Z",
+        "updatedDate": "2024-05-04T16:49:36.808Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388896660",
+        "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"
+      }
+    }
+  ],
+  "pageInfo": {
+    "totalLogs": 1,
+    "startIndex": 0,
+    "size": 50
+  }
+}

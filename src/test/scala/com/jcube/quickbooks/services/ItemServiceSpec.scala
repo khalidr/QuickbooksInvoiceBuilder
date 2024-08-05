@@ -1,31 +1,21 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.IO
-import com.jcube.quickbooks.model.online.ItemResponse
-import com.jcube.quickbooks.model.Config.{Auth, Cookie}
-import com.typesafe.config.ConfigFactory
-import org.scalatest.EitherValues
-import org.scalatest.flatspec.{AnyFlatSpec, AsyncFlatSpec}
-import sttp.model.{Header, HeaderNames, Headers, MediaType, StatusCode, Uri}
-
-import scala.io.Source
-import cats.effect.instances._
-import cats.effect.testing.scalatest.AsyncIOSpec
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlEqualTo, urlPathEqualTo, urlPathMatching}
-import com.jcube.quickbooks.model.{AppError, Config, IntuitResponseError}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlEqualTo, urlPathEqualTo}
+import com.jcube.quickbooks.model.IntuitResponseError
 import com.jcube.quickbooks.model.online.ItemResponse.ItemId
 import com.jcube.quickbooks.services.Resources.singleItemJson
 import io.circe.generic.auto.exportDecoder
-import org.scalatest.matchers.should.Matchers
+import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
 import scala.concurrent.Future
 
 class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
-  private val itemBaseUri = config.itemUri
-  private val itemId: ItemId = ItemId("320")
-  private val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
-  private val pathSegment = itemUrl.pathSegments.toString
+  lazy private val itemBaseUri = config.itemUri
+  lazy private val itemId: ItemId = ItemId("320")
+  lazy private val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
+  lazy private val pathSegment = itemUrl.pathSegments.toString
 
   "ItemService" should "successfully get an Item" in {
 
@@ -93,7 +83,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
             .withStatus(StatusCode.Unauthorized.code)
             .withHeader(HeaderNames.ContentType, MediaType.ApplicationXml.toString())))
 
-    ItemService[IO](config).get(itemId).assertThrowsError[IntuitResponseError] { case IntuitResponseError(url, status, errors, _, requestBody) =>
+    ItemService[IO](config).get(itemId).assertThrowsError[IntuitResponseError] { case IntuitResponseError(url, status, errors, _, requestBody, _) =>
       url shouldBe itemUrl
       status shouldBe StatusCode.Unauthorized
       errors should include(badXmlResponse)

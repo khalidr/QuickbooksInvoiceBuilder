@@ -2,11 +2,15 @@ package com.jcube.quickbooks.model
 
 import cats.syntax.either._
 import com.jcube.quickbooks.model.Config.{Auth, BatchSize, Cookie, RealmId}
+import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
 import com.typesafe.config.ConfigFactory
 import io.estatico.newtype.macros.newtype
 import sttp.model.Uri
 
+import java.time.ZonedDateTime
 import scala.io.Source
+
+import com.typesafe.config.{Config => TypeSafeConfig}
 
 case class Config(realmId: RealmId,
                   authorization: Auth,
@@ -16,7 +20,8 @@ case class Config(realmId: RealmId,
                   accountUri: Uri,
                   invoiceUrl: Uri,
                   paymentUrl: Uri,
-                  batchSize: BatchSize)
+                  batchSize: BatchSize,
+                  dateRange: DateRange)
 
 object Config {
   @newtype case class Auth(value: String)
@@ -27,27 +32,27 @@ object Config {
 
   @newtype case class BatchSize(value: Int)
 
-  def load(): Either[AppError, Config] = {
-    val configFac = ConfigFactory.load()
-
-    lazy val auth: Auth = Auth(configFac.getString("app.authorization"))
+  def load(): Either[AppError, Config] = load(ConfigFactory.load())
+  def load(typeSafeConfig: TypeSafeConfig): Either[AppError, Config] = {
+    val range = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-03T04:00:00.000Z"))
+    lazy val auth: Auth = Auth(typeSafeConfig.getString("app.authorization"))
     lazy val cookie: Cookie = {
-      val source = Source.fromResource(configFac.getString("app.cookieFile"))
+      val source = Source.fromResource(typeSafeConfig.getString("app.cookieFile"))
       val cookie = Cookie(source.mkString)
       source.close()
       cookie
     }
 
     val errorOr = for {
-      realm <- Either.catchNonFatal(configFac.getString("app.realmId")).leftMap(_.getMessage)
-      auditUrl <- Uri.parse(configFac.getString("app.audit.url"))
-      accountUrl <- Uri.parse(configFac.getString("app.online.accountUrl"))
-      itemUrl <- Uri.parse(configFac.getString("app.online.itemUrl"))
-      invoiceUrl <- Uri.parse(configFac.getString("app.online.invoiceUrl"))
-      paymentUrl <- Uri.parse(configFac.getString("app.online.paymentUrl"))
-      batchSize <- Either.catchNonFatal(configFac.getInt("app.audit.batchSize")).leftMap(_.getMessage)
+      realm <- Either.catchNonFatal(typeSafeConfig.getString("app.realmId")).leftMap(_.getMessage)
+      auditUrl <- Uri.parse(typeSafeConfig.getString("app.audit.url"))
+      accountUrl <- Uri.parse(typeSafeConfig.getString("app.online.accountUrl"))
+      itemUrl <- Uri.parse(typeSafeConfig.getString("app.online.itemUrl"))
+      invoiceUrl <- Uri.parse(typeSafeConfig.getString("app.online.invoiceUrl"))
+      paymentUrl <- Uri.parse(typeSafeConfig.getString("app.online.paymentUrl"))
+      batchSize <- Either.catchNonFatal(typeSafeConfig.getInt("app.audit.batchSize")).leftMap(_.getMessage)
     } yield {
-      Config(RealmId(realm), auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, BatchSize(batchSize))
+      Config(RealmId(realm), auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, BatchSize(batchSize), range)
     }
 
     errorOr.leftMap(LoadError)

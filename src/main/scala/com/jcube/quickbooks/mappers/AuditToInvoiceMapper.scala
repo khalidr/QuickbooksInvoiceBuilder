@@ -7,7 +7,7 @@ import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
 import com.jcube.quickbooks.model.online.ItemResponse.ItemId
-import com.jcube.quickbooks.model.online.{CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountResponse, EmptyId, MappingError}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 
@@ -39,7 +39,9 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
           ),
         txnTaxDetail = TxnTaxDetail(
           TaxLine = taxLines
-        )
+        ),
+        dueDate = transaction.dueDate,
+        clientEmail = transaction.email.map(BillEmail)
       )
   }
 
@@ -78,13 +80,4 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       ).some
     )
   }
-
-  //  /*
-  //  Links to payments applied to an Invoice object are returned in the response with LinkedTxn.TxnType set to Payment. Links to Payment transactions are established within the QuickBooks UI, only, and are available as read-only at the API level.
-  //   */
-  //  private[mappers] def buildLinkedTxns(transaction: Transaction) = {
-  //    transaction.links.toList.flatMap(_.paymentLinks).map { link =>
-  //      LinkedTxn(InvoiceIdlink.transactionId, Payment)
-  //    }
-  //  }
 }

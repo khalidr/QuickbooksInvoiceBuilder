@@ -1,10 +1,13 @@
 package com.jcube.quickbooks.model.online
 
 
+import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import enumeratum._
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
+
+import java.time.LocalDate
 
 case class QueryResponse(
                           invoice: List[Invoice],
@@ -35,12 +38,12 @@ case class Invoice(
                     //                    customerMemo: Option[CustomerMemo],
                     //                    freeFormAddress: Boolean,
                     //                    salesTermRef: SalesTermRef,
-                    //    dueDate: LocalDate,
+                    DueDate: Option[LocalDate],
                     //                    totalAmt: Double,
                     //                    applyTaxAfterDiscount: Boolean,
                     //                    printStatus: String,
                     //                    emailStatus: String,
-                    //      billEmail: BillEmail,
+                          BillEmail: Option[BillEmail],
                     //                    balance: Double,
                     //                    taxExemptionRef: Option[TaxExemptionRef]
                   )
@@ -146,12 +149,16 @@ object Invoice {
               line: List[Line],
               txnTaxDetail: TxnTaxDetail,
               customerRef: CustomerRef,
-            ) = new Invoice(
+              dueDate: Option[LocalDate],
+              clientEmail: Option[BillEmail]
+            ): Invoice = Invoice(
     Id = None,
     Line = line,
     DocNumber = docNumber,
     TxnTaxDetail = txnTaxDetail,
-    CustomerRef = customerRef
+    CustomerRef = customerRef,
+    DueDate = dueDate,
+    BillEmail = clientEmail
   )
 
   @newtype case class InvoiceId(value: String)

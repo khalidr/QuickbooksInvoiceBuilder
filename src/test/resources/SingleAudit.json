@@ -435,7 +435,7 @@
         "eventType": "ADD",
         "extractedFields": {},
         "groupEventType": "",
-        "id": "38469",
+        "id": "32371",
         "version": "2",
         "realmId": "0000000000",
         "intuitTid": "1-66366a71-4f0def843204f4fe1993301a",
@@ -457,5 +457,10 @@
         "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"
       }
     }
-  ]
+  ],
+  "pageInfo": {
+    "totalLogs": 1,
+    "startIndex": 0,
+    "size": 50
+  }
 }

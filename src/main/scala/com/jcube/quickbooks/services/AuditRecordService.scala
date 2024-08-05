@@ -20,8 +20,7 @@ trait AuditRecordService[F[_]] {
 }
 
 object AuditRecordService {
-  def apply[F[_] : Async](cfg: Config)(implicit encoder: Encoder[AuditRequest],
-                                       auditRecordDecoder: Decoder[AuditRecords]): AuditRecordService[F] =
+  def apply[F[_] : Async](cfg: Config)(implicit encoder: Encoder[AuditRequest]): AuditRecordService[F] =
     new RestService[F] with AuditRecordService[F] {
       override protected def config: Config = cfg
 
@@ -35,6 +34,7 @@ object AuditRecordService {
       }
 
       override def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
+        implicit val decoder: Decoder[AuditRecords] = AuditRecords.auditRecordsWithTransactionsDecoder
         val request = AuditRequest.forId(cfg, id, until)
         post[AuditRequest, AuditRecords](request, config.auditUrl).map {
           auditRecords =>

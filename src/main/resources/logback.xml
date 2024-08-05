@@ -11,7 +11,7 @@
     <logger name="com.jcube.quickbooks" level="DEBUG"/>
 
     <!-- Set the root logger level and appender -->
-    <root level="DEBUG">
+    <root level="INFO">
         <appender-ref ref="STDOUT" />
     </root>
 
