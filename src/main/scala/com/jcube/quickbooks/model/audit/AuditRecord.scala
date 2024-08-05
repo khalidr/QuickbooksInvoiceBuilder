@@ -310,4 +310,4 @@ object AuditRecords {
   implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]
 }
 
-case class AuditIds(pageInfo: PageInfo, auditIds: List[AuditId])
+case class AuditIds(pageInfo: Option[PageInfo], auditIds: List[AuditId])

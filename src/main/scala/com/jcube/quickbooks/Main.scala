@@ -17,7 +17,7 @@ object Main extends IOApp.Simple {
       paymentSvc = PaymentService[IO](config)
       invoiceSvc = InvoiceService[IO](config)
       auditService = AuditRecordService[IO](config)
-      _ <- InvoiceETL[IO](config, itemSvc, accountSvc, invoiceSvc, paymentSvc, auditService).run()
+      _ <- InvoiceETL.forDateRange(config, itemSvc, accountSvc, invoiceSvc, paymentSvc, auditService).run()
     } yield ()
 
 }

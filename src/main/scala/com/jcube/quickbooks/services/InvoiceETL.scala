@@ -6,15 +6,16 @@ import cats.syntax.either._
 import com.jcube.quickbooks.mappers.{AuditToInvoiceMapper, AuditToPaymentLineMapper}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
-import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords, Entity, PageInfo}
+import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecord, AuditRecords, Entity, PageInfo}
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceAndPayment, SlimPayment}
-import io.circe.generic.auto.exportDecoder
 import io.circe.jawn.decode
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
+import java.nio.file.Path
 import scala.io.Source
 import scala.language.postfixOps
 import scala.util.Using
@@ -39,12 +40,12 @@ trait InvoiceETL[F[_]] {
   def run(): F[Unit]
 }
 
-class InvoiceETLInterpreter[F[_] : Async](config: Config,
-                                          itemService: ItemService[F],
-                                          accountService: AccountService[F],
-                                          invoiceService: InvoiceService[F],
-                                          paymentService: PaymentService[F],
-                                          auditRecordService: AuditRecordService[F]) extends InvoiceETL[F] {
+private class DateRangeInterpreter[F[_] : Async](config: Config,
+                                                 itemService: ItemService[F],
+                                                 accountService: AccountService[F],
+                                                 invoiceService: InvoiceService[F],
+                                                 paymentService: PaymentService[F],
+                                                 auditRecordService: AuditRecordService[F]) extends InvoiceETL[F] {
   implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
   //todo should be best effort, so recover from failures
@@ -54,16 +55,8 @@ class InvoiceETLInterpreter[F[_] : Async](config: Config,
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
-    //val source = Source.fromFile("audit.json")
-    //val source = Source.fromFile("audit_log_38469.json")
-    /*val source = Source.fromFile("audit_log_38672_complex.json")
-    val jsonStr = source.getLines().mkString("\n")
-    source.close()
-    decode[AuditRecords](jsonStr).liftTo*/
-    /*auditRecordService.getDeletedIds(config.dateRange, offset)
-      .flatMap(auditRecordService.getDeletedInvoices(_, config.dateRange.upperBound))*/
-
-    decode[AuditRecords](Using.resource(Source.fromFile("audit_record_complex2_38768.json")){_.getLines().mkString}).liftTo[F].map(r => r.pageInfo -> List(r))
+    auditRecordService.getDeletedIds(config.dateRange, offset)
+      .flatMap(auditRecordService.getDeletedInvoices(_, config.dateRange.upperBound))
   }
 
   override protected def transform(auditRecords: List[AuditRecords]): F[List[InvoiceAndPayment[F]]] = {
@@ -87,7 +80,7 @@ class InvoiceETLInterpreter[F[_] : Async](config: Config,
     }.void
 
   private def loadInvoice(invoice: Invoice, createPaymentFn: InvoiceId => F[List[SlimPayment]]): F[Unit] = {
-    /*val resultF = for {
+    val resultF = for {
       invoiceId <- invoiceService.create(invoice)
       payments <- createPaymentFn(invoiceId)
       _ <- paymentService.update(payments)
@@ -97,11 +90,7 @@ class InvoiceETLInterpreter[F[_] : Async](config: Config,
       case err =>
         logger.warn(err)(s"Load failed for AuditRecord with doc_num ${invoice.DocNumber}") >>
           ().pure
-    }*/
-
-          import io.circe.generic.auto._
-          logger.info("loading invoice: " + invoice.asJson.spaces2) >>
-          ().pure
+    }
   }
 
   override def run(): F[Unit] = {
@@ -128,6 +117,7 @@ class InvoiceETLInterpreter[F[_] : Async](config: Config,
         }
       }
     }
+
     loop(AuditRequestOffset.Zero, None).void
   }
 
@@ -139,12 +129,63 @@ class InvoiceETLInterpreter[F[_] : Async](config: Config,
   } yield pageInfo
 }
 
+private class AuditIdListInterpreter[F[_] : Async](
+                                                    ids: List[AuditId],
+                                                    config: Config,
+                                                    itemService: ItemService[F],
+                                                    accountService: AccountService[F],
+                                                    invoiceService: InvoiceService[F],
+                                                    paymentService: PaymentService[F],
+                                                    auditRecordService: AuditRecordService[F])
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, paymentService, auditRecordService) {
+
+  override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
+    AuditIds(None, ids).pure
+      .flatMap(auditRecordService.getDeletedInvoices(_, config.dateRange.upperBound))
+
+  override def run(): F[Unit] = super.run(AuditRequestOffset.Zero).void
+}
+
+private class AuditRecordsFileInterpreter[F[_] : Async](path: Path,
+                                                        config: Config,
+                                                        itemService: ItemService[F],
+                                                        accountService: AccountService[F],
+                                                        invoiceService: InvoiceService[F],
+                                                        paymentService: PaymentService[F],
+                                                        auditRecordService: AuditRecordService[F])
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, paymentService, auditRecordService) {
+
+  override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
+    decode[AuditRecords](Using.resource(Source.fromFile(path.toString)) {
+      _.getLines().mkString
+    }).liftTo[F].map(r => r.pageInfo -> List(r))
+  }
+}
+
 object InvoiceETL {
-  def apply[F[_] : Async](config: Config,
-                          itemService: ItemService[F],
-                          accountService: AccountService[F],
-                          invoiceService: InvoiceService[F],
-                          paymentService: PaymentService[F],
-                          auditRecordService: AuditRecordService[F]): InvoiceETL[F] =
-    new InvoiceETLInterpreter[F](config, itemService, accountService, invoiceService, paymentService, auditRecordService)
+  def forDateRange[F[_] : Async](config: Config,
+                                 itemService: ItemService[F],
+                                 accountService: AccountService[F],
+                                 invoiceService: InvoiceService[F],
+                                 paymentService: PaymentService[F],
+                                 auditRecordService: AuditRecordService[F]): InvoiceETL[F] =
+    new DateRangeInterpreter[F](config, itemService, accountService, invoiceService, paymentService, auditRecordService)
+
+  def forAuditIds[F[_] : Async](ids: List[AuditId],
+                                config: Config,
+                                itemService: ItemService[F],
+                                accountService: AccountService[F],
+                                invoiceService: InvoiceService[F],
+                                paymentService: PaymentService[F],
+                                auditRecordService: AuditRecordService[F]): InvoiceETL[F] =
+    new AuditIdListInterpreter[F](ids, config, itemService, accountService, invoiceService, paymentService, auditRecordService)
+
+  def forFile[F[_] : Async](path: Path,
+                            config: Config,
+                            itemService: ItemService[F],
+                            accountService: AccountService[F],
+                            invoiceService: InvoiceService[F],
+                            paymentService: PaymentService[F],
+                            auditRecordService: AuditRecordService[F]): InvoiceETL[F] =
+    new AuditRecordsFileInterpreter[F](path, config, itemService, accountService, invoiceService, paymentService, auditRecordService)
 }

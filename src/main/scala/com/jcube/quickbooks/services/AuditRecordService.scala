@@ -1,8 +1,8 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.Async
-import cats.implicits.{toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.model.Config
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
+import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, DELETE, EDIT}
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
@@ -29,7 +29,7 @@ object AuditRecordService {
         val value = post[AuditRequest, AuditRecords](request, config.auditUrl)
 
         value.map {records =>
-          AuditIds(records.pageInfo, records.logs.map(_.what.id))
+          AuditIds(records.pageInfo.some, records.logs.map(_.what.id))
         }
       }
 
@@ -51,6 +51,11 @@ object AuditRecordService {
       override def getDeletedInvoices(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
         ids.auditIds.traverse { auditId =>
           getDeletedInvoice(auditId, until)
-        }.map(ids.pageInfo -> _)
+        }.flatMap { records =>
+          ids.pageInfo match {
+            case Some(info) => (info, records).pure
+            case _ => GeneralError("PageInfo is empty").raiseError
+          }
+        }
     }
 }
