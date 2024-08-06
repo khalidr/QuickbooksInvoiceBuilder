@@ -9,6 +9,7 @@
 
     <logger name="io.netty" level="WARN"/>
     <logger name="com.jcube.quickbooks" level="DEBUG"/>
+    <logger name="com.jcube.quickbooks.services.RestService" level="DEBUG"/>
 
     <!-- Set the root logger level and appender -->
     <root level="INFO">

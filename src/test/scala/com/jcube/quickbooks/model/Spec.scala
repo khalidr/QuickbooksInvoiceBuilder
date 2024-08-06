@@ -13,7 +13,7 @@ import scala.io.Source
 
 class Spec extends AnyFlatSpec with Matchers with EitherValues {
 
-  it should "parse an auditRecord" ignore {
+  it should "parse an auditRecord" in {
     val source = Source.fromFile("audit.json")
     val jsonStr = source.mkString
     source.close()
@@ -21,12 +21,15 @@ class Spec extends AnyFlatSpec with Matchers with EitherValues {
     val recordsOrError = decode[AuditRecords](jsonStr)
     val records = recordsOrError.value
 
-    println("******************** what.entity.TRANSACTION.`type`")
-    println(records.logs.map(_.what.entity.TRANSACTION.value.`type`).distinct.mkString("\n"))
+//    println("******************** what.entity.TRANSACTION.`type`")
+//    println(records.logs.map(_.what.entity.TRANSACTION.value.`type`).distinct.mkString("\n"))
     println("******************** what.eventType")
     println(records.logs.map(_.what.eventType).distinct.mkString("\n"))
+    println("******************** transaction types")
+    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.map(_.`type`)).distinct)
+
     println("******************** line types")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.`type`)).flatten.distinct)
+    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.map(_.`type`))).flatten.distinct)
     println("******************** line detailTypes")
     records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.detailType)).flatten.distinct shouldBe List(TAX)
     println("******************** itemRateType")

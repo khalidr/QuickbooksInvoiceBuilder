@@ -11,6 +11,7 @@ import io.circe.generic.semiauto.deriveEncoder
 import io.circe.{Encoder, Json}
 import io.estatico.newtype.macros.newtype
 
+import java.time.format.DateTimeFormatter
 import java.time.{Instant, ZoneOffset, ZonedDateTime}
 
 case class AuditRequest(
@@ -32,6 +33,7 @@ case class AuditRequest(
                        )
 
 object AuditRequest {
+  implicit val dateEncoder: Encoder[ZonedDateTime] = (a: ZonedDateTime) => Json.fromString(a.format(DateTimeFormatter.ISO_INSTANT))
   implicit val realmIdEncoder: Encoder[RealmId] = (a: RealmId) => Json.fromString(a.value)
   implicit val encoder: Encoder.AsObject[AuditRequest] = deriveEncoder[AuditRequest]
 
@@ -58,7 +60,7 @@ object AuditRequest {
     new AuditRequest(
       realmId = config.realmId,
       offset = offset.value, pageSize = config.batchSize.value, sortOrder = "desc", fromDate = range.lowerBound, toDate = range.upperBound,
-      entities = List("audit_info"), userIds = List.empty, entityId = None , listTypeIds = List.empty, actionTypeIds = List.empty,
+      entities = List("audit_info"), userIds = List.empty, entityId = None, listTypeIds = List.empty, actionTypeIds = List.empty,
       eventTypes = eventTypes.toList, appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
     )
 
@@ -66,9 +68,11 @@ object AuditRequest {
 
   object EventType extends Enum[EventType] with CirceEnum[EventType] {
     case object EDIT extends EventType
+
     case object ADD extends EventType
+
     case object DELETE extends EventType
 
-    override def values = findValues
+    override def values: IndexedSeq[EventType] = findValues
   }
 }

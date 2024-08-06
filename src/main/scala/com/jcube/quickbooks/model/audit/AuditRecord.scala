@@ -1,5 +1,6 @@
 package com.jcube.quickbooks.model.audit
 
+import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
@@ -294,6 +295,8 @@ object ItemRateType extends Enum[ItemRateType] with CirceEnum[ItemRateType] {
 
 
 object AuditRecords {
+
+  def toAuditIds(records: AuditRecords): AuditIds = AuditIds(records.pageInfo.some, records.logs.map(_.what.id))
 
   import cats.implicits._
   import io.circe.generic.auto._

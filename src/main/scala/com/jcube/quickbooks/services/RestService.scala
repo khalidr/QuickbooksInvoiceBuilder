@@ -2,7 +2,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.effect.kernel.Resource
-import cats.implicits.{catsSyntaxOptionId, none, toTraverseOps}
+import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -12,6 +12,8 @@ import io.circe
 import io.circe.jawn.decode
 import io.circe.syntax._
 import io.circe.{Decoder, Encoder, Json}
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
 import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, basicRequest}
@@ -20,7 +22,7 @@ import sttp.model.{HeaderNames, MediaType, Uri}
 abstract class RestService[F[_] : Async] {
   protected def config: Config
 
-  //implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
+  private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
   protected lazy val backend: Resource[F, SttpBackend[F, Any]] = AsyncHttpClientCatsBackend.resource[F]()
 
@@ -34,13 +36,13 @@ abstract class RestService[F[_] : Async] {
     backend.use { backend =>
       baseRequest
         .get(url)
-        .response(asJson[Rs])
+        .response(asJson[Json])
         .send(backend)
         .flatMap { response =>
           response.code match {
             case code if code.isSuccess =>
               response.body match {
-                case Right(data) => data.pure
+                case Right(data) => logger.debug(s"Raw Response: ${data.spaces2}") >> data.as[Rs].liftTo
                 case Left(err) =>
                   RestClientError(url, err.getMessage, err.some).raiseError
               }
@@ -50,7 +52,7 @@ abstract class RestService[F[_] : Async] {
         }
     }
 
-  private def handleErrorResponse[Rs: Decoder](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Rs]], request: Option[Json]): F[Rs] = {
+  private def handleErrorResponse[Rs](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Json]], request: Option[Json]): F[Rs] = {
     response.body match {
       case Right(data) => RestClientError(url, data.toString, None).raiseError
       case Left(d@DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body", d.some).raiseError
@@ -86,14 +88,18 @@ abstract class RestService[F[_] : Async] {
     backend
       .use { backend =>
         val requestBody = body.asJson
+        logger.debug(s"Request: ${requestBody.spaces2}") >>
         baseRequest
           .post(url)
           .body(requestBody)
-          .response(asJson[Rs])
+          .response(asJson[Json])
           .send(backend)
           .flatMap { response =>
+
             response.code match {
-              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, _.pure)
+              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, { json =>
+                logger.debug(s"Raw Response: ${json.spaces2}") >> json.as[Rs].liftTo
+              })
               case _ => handleErrorResponse(url, response, requestBody.some)
             }
           }

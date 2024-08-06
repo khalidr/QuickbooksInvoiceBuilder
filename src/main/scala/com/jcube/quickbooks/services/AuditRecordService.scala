@@ -1,12 +1,12 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.Async
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.model.{Config, GeneralError}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, DELETE, EDIT}
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
+import com.jcube.quickbooks.model.{Config, GeneralError}
 import io.circe.{Decoder, Encoder}
 
 import java.time.ZonedDateTime
@@ -28,8 +28,8 @@ object AuditRecordService {
         val request = AuditRequest.forRange(config, range, offset, DELETE)
         val value = post[AuditRequest, AuditRecords](request, config.auditUrl)
 
-        value.map {records =>
-          AuditIds(records.pageInfo.some, records.logs.map(_.what.id))
+        value.map {
+          AuditRecords.toAuditIds
         }
       }
 
