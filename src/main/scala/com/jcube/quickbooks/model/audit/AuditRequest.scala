@@ -51,8 +51,8 @@ object AuditRequest {
     new AuditRequest(
       realmId = config.realmId,
       offset = 0, pageSize = config.batchSize.value, sortOrder = "desc", fromDate = range.lowerBound, toDate = range.upperBound,
-      entities = List("audit_info"), userIds = List.empty, entityId = auditId.some, listTypeIds = List.empty, actionTypeIds = List.empty,
-      eventTypes = List(ADD, EDIT), appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
+      entities = List("audit_info", "audit_info_system"), userIds = List.empty, entityId = auditId.some, listTypeIds = List.empty, actionTypeIds = List.empty,
+      eventTypes = List.empty, appAssetId = "", onlyCompleteDocuments = false, exceptionToCloseBookDate = false
     )
   }
 

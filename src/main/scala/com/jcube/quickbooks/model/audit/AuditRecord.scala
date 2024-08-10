@@ -1,6 +1,7 @@
 package com.jcube.quickbooks.model.audit
 
 import cats.implicits.catsSyntaxOptionId
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType
 import com.jcube.quickbooks.model.audit.What.AuditId
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
@@ -73,21 +74,21 @@ case class Rate(`type`: String, value: Double)
 case class Line(
                  homeAmount: Double,
                  deferred: Boolean,
-                 homeCostAmount: Double,
+                 homeCostAmount: Option[Double],
                  isModifiedInClosedPeriod: Boolean,
-                 remainingAmount: Double,
-                 customExtensionValues: List[String],
+                 remainingAmount: Option[Double],
+                 customExtensionValues: Option[List[String]],
                  otherAccountId: Option[String],
-                 inclusiveAmount: Double,
+                 inclusiveAmount: Option[Double],
                  currency: Currency,
-                 id: String,
-                 subTotalAmount: Double,
+                 id: Option[String],
+                 //subTotalAmount: Double,
                  amount: Double,
                  netAmount: Double,
-                 costAmount: Double,
+                 //costAmount: Double,
                  clearState: Option[String],
-                 transactionId: String,
-                 specialTaxOpenBalance: Double,
+                 //transactionId: String,
+                 //specialTaxOpenBalance: Double,
                  sequence: Int,
                  accountId: Option[String],
                  //ofxMatchInformation: Option[OfxMatchInformation],
@@ -95,8 +96,8 @@ case class Line(
                  userEnteredAmount: Double,
                  userEnteredHomeAmount: Double,
                  isInventoryCostingLine: Boolean,
-                 taxOverrideDeltaAmount: Double,
-                 lastModified: String,
+                 //taxOverrideDeltaAmount: Double,
+                 //lastModified: String,
                  taxAmount: Double,
                  isForexGainLossLine: Boolean,
                  openBalance: Double,
@@ -116,41 +117,41 @@ object Line {
 }
 
 case class Transaction(
-                        date: String,
-                        homeAmount: Double,
-                        homeCostAmount: Double,
-                        //  metadata: Metadata,
-                        //  addresses: List[String],
-                        customFields: List[String],
-                        tagIds: List[String],
-                        shippingInfo: Map[String, String],
-                        externalTransactionReferences: List[ExternalTransactionReference],
-                        `type`: String,
-                        isModifiedInClosedPeriod: Boolean,
-                        balance: Double,
-                        purchaseOrderInfo: Map[String, String],
-                        journalEntryInfo: JournalEntryInfo,
-                        currency: Currency,
-                        estimateInfo: Map[String, String],
-                        voided: Boolean,
+//                        date: String,
+//                        homeAmount: Double,
+//                        homeCostAmount: Option[Double],
+//                        //  metadata: Metadata,
+//                        //  addresses: List[String],
+//                        customFields: List[String],
+//                        tagIds: List[String],
+//                        shippingInfo: Map[String, String],
+//                        externalTransactionReferences: List[ExternalTransactionReference],
+                        `type`: TransactionType,
+//                        isModifiedInClosedPeriod: Boolean,
+//                        balance: Double,
+//                        purchaseOrderInfo: Map[String, String],
+//                        journalEntryInfo: JournalEntryInfo,
+//                        currency: Currency,
+//                        estimateInfo: Map[String, String],
+//                        voided: Boolean,
                         id: String,
-                        sourceEntityVersion: Int,
+//                        sourceEntityVersion: Int,
                         lines: List[Line],
-                        merchantAccountServiceInfo: Map[String, Double],
-                        amount: Double,
-                        deliveryInfo: Map[String, String],
-                        netAmount: Double,
-                        approval: Map[String, String],
-                        active: Boolean,
-                        costAmount: Double,
-                        nonPostingTransactionInfo: Map[String, String],
-                        version: Int,
-                        accountId: String,
-                        companyId: String,
-                        customFieldValues: List[String],
-                        exceptionFlag: Boolean,
-                        lastModified: String,
-                        indirectTaxInfo: Map[String, Double],
+//                        merchantAccountServiceInfo: Map[String, Double],
+//                        amount: Double,
+//                        deliveryInfo: Map[String, String],
+//                        //netAmount: Double,
+//                        //approval: Map[String, String],
+//                        active: Boolean,
+//                        //costAmount: Double,
+//                        nonPostingTransactionInfo: Map[String, String],
+//                        version: Int,
+//                        accountId: String,
+//                        companyId: String,
+//                        customFieldValues: List[String],
+//                        exceptionFlag: Boolean,
+//                        lastModified: String,
+//                        indirectTaxInfo: Map[String, Double],
                         referenceNumber: String,
                         dueDate: Option[LocalDate],
                         email: Option[String],
@@ -213,7 +214,7 @@ case class What(
                  defaultEventDescription: String,
                  entity: Entity,
                  entityType: String,
-                 eventType: String,
+                 eventType: Option[EventType],
                  extractedFields: Map[String, String],
                  groupEventType: String,
                  id: AuditId,
@@ -291,6 +292,17 @@ object ItemRateType extends Enum[ItemRateType] with CirceEnum[ItemRateType] {
   case object PER_QTY_RATE extends ItemRateType
 
   override def values: IndexedSeq[ItemRateType] = findValues
+}
+
+sealed trait TransactionType extends EnumEntry
+
+object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionType] {
+
+  case object INVOICE extends TransactionType
+
+  case object RECEIVED_PAYMENT extends TransactionType
+
+  override def values: IndexedSeq[TransactionType] = findValues
 }
 
 

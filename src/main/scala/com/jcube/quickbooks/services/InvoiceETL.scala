@@ -52,7 +52,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
   //todo should be best effort, so recover from failures
   private val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService).map(_)
 
-  private def toPaymentLineFn(entity: Entity): Invoice.InvoiceId => F[List[SlimPayment]] = new AuditToPaymentLineMapper().map(entity, _)
+  private def toPaymentLineFn(entity: Entity): Invoice.InvoiceId => F[List[SlimPayment]] = new AuditToPaymentLineMapper() map (entity, _)
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
@@ -98,10 +98,12 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
     val pmts = createPaymentFn(InvoiceId("sample"))
     import io.circe.generic.auto._
-    pmts.map(_.map(_.asJson.spaces2)) >>= {x =>logger.info(s"Payment: $x")}
-    logger.info("loading invoice: " + invoice.asJson.spaces2)  >>
-      logger.info(s"Payments ${}") >>
-      ().pure
+
+    for {
+    pmt <- pmts.map(_.map(_.asJson.spaces2))
+    _ <- pmt.map(p => logger.debug(s"setting payment json $p")).map(_.void).sequence
+    _ <- logger.info("loading invoice: " + invoice.asJson.spaces2)
+    } yield ().pure
   }
 
   override def run(): F[Unit] = {

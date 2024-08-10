@@ -3,13 +3,13 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{equalToJson, okJson, urlEqualTo}
+import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset.Zero
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.services.Resources.{deletedSingleAuditJson, singleAuditJson}
-import io.circe.generic.auto.exportDecoder
 import io.circe.syntax.EncoderOps
 
 import java.time.ZonedDateTime
@@ -40,6 +40,14 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
       } yield record
     }.asserting { maybeRecord =>
       maybeRecord.logs should not be empty
+    }
+  }
+
+  it should "fetch a real deleted invoice" in {
+    val cfg = Config.load().value
+
+    AuditRecordService[IO](cfg).getDeletedInvoice(AuditId("14828"), ZonedDateTime.now()).asserting {rec =>
+      rec.logs.size shouldBe 6
     }
   }
 }

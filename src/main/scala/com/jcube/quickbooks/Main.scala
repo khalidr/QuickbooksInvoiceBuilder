@@ -34,6 +34,6 @@ object FromFileMain extends IOApp.Simple {
       paymentSvc = PaymentService[IO](config)
       invoiceSvc = InvoiceService[IO](config)
       auditService = AuditRecordService[IO](config)
-      _ <- InvoiceETL.forDeletedInvoicesFromFile(Paths.get("deleted_auditRecords_2000-05-03T04:00:00Z-2024-05-05T03:59:59Z.json"), config, itemSvc, accountSvc, invoiceSvc, paymentSvc, auditService).run()
+      _ <- InvoiceETL.forDeletedInvoicesFromFile(Paths.get("deleted_auditRecords_2000-05-03T04.00.00Z-2024-05-05T03.59.59Z.json"), config, itemSvc, accountSvc, invoiceSvc, paymentSvc, auditService).run()
     } yield ()
 }

@@ -2,12 +2,12 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, toFlatMapOps, toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, DELETE, EDIT}
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import com.jcube.quickbooks.model.{Config, GeneralError}
-import io.circe.{Decoder, Encoder}
+import io.circe.Encoder
 
 import java.time.ZonedDateTime
 
@@ -34,16 +34,16 @@ object AuditRecordService {
       }
 
       override def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
-        implicit val decoder: Decoder[AuditRecords] = AuditRecords.auditRecordsWithTransactionsDecoder
+        //implicit val decoder: Decoder[AuditRecords] = AuditRecords.auditRecordsWithTransactionsDecoder
         val request = AuditRequest.forId(cfg, id, until)
         post[AuditRequest, AuditRecords](request, config.auditUrl).map {
           auditRecords =>
             auditRecords.copy(logs =
               auditRecords
                 .logs
-                .find(l =>
-                  List(ADD, EDIT).map(_.entryName).contains(l.what.eventType) && l.what.entity.TRANSACTION.nonEmpty
-                ).toList
+                .filter(l =>
+                  !l.what.eventType.contains(DELETE) && l.what.entity.TRANSACTION.nonEmpty
+                )
             )
         }
       }

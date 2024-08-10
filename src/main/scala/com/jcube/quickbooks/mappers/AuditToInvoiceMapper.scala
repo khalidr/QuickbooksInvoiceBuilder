@@ -46,8 +46,8 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
   }
 
   private[mappers] def buildInvoiceLine(auditLine: Line): F[InvoiceLine] = for {
-    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id.some).raiseError)
-    item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id.some).raiseError)
+    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id).raiseError)
+    item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
   } yield
     InvoiceLine(
       DetailType = DetailType.SalesItemLineDetail,
