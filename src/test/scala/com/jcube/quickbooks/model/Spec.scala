@@ -23,23 +23,25 @@ class Spec extends AnyFlatSpec with Matchers with EitherValues {
 
 //    println("******************** what.entity.TRANSACTION.`type`")
 //    println(records.logs.map(_.what.entity.TRANSACTION.value.`type`).distinct.mkString("\n"))
-    println("******************** what.eventType")
-    println(records.logs.map(_.what.eventType).distinct.mkString("\n"))
-    println("******************** transaction types")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.map(_.`type`)).distinct)
+//    println("******************** what.eventType")
+//    println(records.logs.map(_.what.eventType).distinct.mkString("\n"))
+//    println("******************** transaction types")
+//    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.map(_.`type`)).distinct)
+//
+//    println("******************** line types")
+//    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.map(_.`type`))).flatten.distinct)
+//    println("******************** line detailTypes")
+//    records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.detailType)).flatten.distinct shouldBe List(TAX)
+//    println("******************** itemRateType")
+//    println(records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.itemRateType)).flatten.distinct)
+//    println("******************** LIST_TYPE_ID")
+//    //println(records.logs.map(_.what.entity.LIST_TYPE_ID).distinct)
+//    println("******************** ACTION_TYPE_ID")
+//    //println(records.logs.map(_.what.entity.ACTION_TYPE_ID).distinct)
+//    println(records.logs.map(_.what.entity.DOC_NUM).distinct)
 
-    println("******************** line types")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.map(_.`type`))).flatten.distinct)
-    println("******************** line detailTypes")
-    records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.detailType)).flatten.distinct shouldBe List(TAX)
-    println("******************** itemRateType")
-    println(records.logs.flatMap(_.what.entity.TRANSACTION.value.lines.map(_.itemRateType)).flatten.distinct)
-    println("******************** LIST_TYPE_ID")
-    //println(records.logs.map(_.what.entity.LIST_TYPE_ID).distinct)
-    println("******************** ACTION_TYPE_ID")
-    //println(records.logs.map(_.what.entity.ACTION_TYPE_ID).distinct)
-    println(records.logs.map(_.what.entity.DOC_NUM).distinct)
-
+    println("******************* accountReceivablePaidState")
+    println(records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.flatMap(_.accountReceivablePaidState.toList))).distinct)
     succeed
   }
 

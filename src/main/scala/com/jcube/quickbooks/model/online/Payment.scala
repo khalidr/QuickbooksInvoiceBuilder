@@ -1,12 +1,18 @@
 package com.jcube.quickbooks.model.online
 
+import cats.MonadThrow
+import cats.implicits.toFunctorOps
+import cats.syntax.option._
+import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
+import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
+import com.jcube.quickbooks.model.online.PaymentQueryResponse.QueryResponse
 import enumeratum.{CirceEnum, Enum, EnumEntry}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
-import java.time.ZonedDateTime
+import java.time.{LocalDate, ZonedDateTime}
 
 case class Payment(
                     CustomerRef: Option[CustomerRef],
@@ -23,12 +29,19 @@ case class Payment(
                     TxnDate: Option[String],
                     CurrencyRef: Option[CurrencyRef],
                     Line: List[PaymentLine]
-                  )
+                  ) {
+  def withLinkedInvoice[F[_] : MonadThrow](invoiceId: InvoiceId): F[Payment] =
+    for {
+      unappliedAmt <- UnappliedAmt.liftTo[F](GeneralError(s"UnappliedAmount is empty for Payment $Id"))
+    } yield this.copy(Line = this.Line :+ PaymentLine(unappliedAmt, List(LinkedTxn(invoiceId, TxnType.Invoice))))
+
+}
 
 case class PaymentResponse(Payment: Payment, time: ZonedDateTime)
 
 object Payment {
   @newtype case class PaymentId(value: String)
+
   object PaymentId {
     implicit val decoder: Decoder[PaymentId] = (c: HCursor) => c.as[String].map(PaymentId.apply)
     implicit val encoder: Encoder[PaymentId] = (a: PaymentId) => Json.fromString(a.value)
@@ -45,17 +58,28 @@ case class AccountRef(value: Option[String])
 
 case class PaymentLine(Amount: Double, LinkedTxn: List[LinkedTxn])
 
-case class LinkedTxn(TxnId: InvoiceId, TxnType: String)
+case class LinkedTxn(TxnId: InvoiceId, TxnType: TxnType)
 
-object LinkedTxn {
-  sealed trait TxnType extends EnumEntry
+sealed abstract class TxnType extends EnumEntry
+object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
 
-  object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
-    case object Payment extends TxnType
+  case object Invoice extends TxnType
+  case object Payment extends TxnType
 
-    override def values: IndexedSeq[TxnType] = findValues
-  }
+  override def values: IndexedSeq[TxnType] = findValues
 }
 
 // used to update payments
 case class SlimPayment(id: PaymentId, paymentLine: PaymentLine)
+
+case class PaymentQueryKey(unappliedAmount: UnappliedAmount, date: LocalDate, customerRef: CustomerRef)
+
+object PaymentQueryKey {
+  @newtype case class UnappliedAmount(double: Double)
+}
+
+case class PaymentQueryResponse(QueryResponse: QueryResponse, time: ZonedDateTime)
+
+object PaymentQueryResponse {
+  case class QueryResponse(Payment: List[Payment], startPosition: Int, maxResults: Int)
+}

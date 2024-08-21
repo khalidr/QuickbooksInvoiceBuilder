@@ -7,7 +7,7 @@ import com.jcube.quickbooks.model.audit.Entity
 import com.jcube.quickbooks.model.audit.PaymentLink.PaymentSourceColumn
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.{LinkedTxn, PaymentLine, SlimPayment}
+import com.jcube.quickbooks.model.online.{LinkedTxn, PaymentLine, SlimPayment, TxnType}
 
 class AuditToPaymentLineMapper {
 
@@ -24,7 +24,7 @@ class AuditToPaymentLineMapper {
               LinkedTxn = List(
                 LinkedTxn(
                   invoiceId,
-                  TxnType = "Invoice"
+                  TxnType = TxnType.Invoice
                 )
               )
             )

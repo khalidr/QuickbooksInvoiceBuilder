@@ -31,6 +31,7 @@ abstract class RestService[F[_] : Async] {
     .header(HeaderNames.Authorization, config.authorization.value)
     .cookie("provisional_ivid", config.cookie.value.trim)
     .header(HeaderNames.Accept, MediaType.ApplicationJson.toString())
+    //.header("intuit-company-id", "0000000000")
 
   protected def get[Rs: Decoder](url: Uri): F[Rs] =
     backend.use { backend =>
@@ -109,13 +110,17 @@ abstract class RestService[F[_] : Async] {
     backend
       .use { backend =>
         val requestBody = body.asJson
+        logger.debug(s"Request: ${requestBody.spaces2}") >>
         baseRequest
           .post(url)
           .body(requestBody)
           .send(backend)
           .flatMap { response =>
             response.code match {
-              case code if code.isSuccess => ().pure
+              case code if code.isSuccess =>
+                response.body.fold(err => RestClientError(url, err, None).raiseError, { jsonString =>
+                  logger.debug(s"Raw Response: $jsonString") >> ().pure
+                })
               case _ =>
                 response.body match {
                   case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None).raiseError

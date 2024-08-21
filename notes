@@ -1,0 +1,40 @@
+1. RECEIVED_PAYMENT trnasaction type deletions contain the deleted payment
+- they are associated with the original Invoice
+- the audit record (of transaction type INVOICE) has a negative line entry for payments
+- so if payment was made (as displayed on audited invoice as a negative), then we can create new payment for that customer
+    - then associate it with the restored invoice
+
+
+https://qbo.intuit.com/app/audithistory?txnId=14361
+https://qbo.intuit.com/app/audithistory?txnId=14828
+
+1. Any invoices created between that timeperiod were created by nexedus and doesnt represent the original invoice.
+  We need to preserve the DocNumber as this is the only link between the "good" deleted invoice and the one created by nexudus.
+  We need to search by the DocNumber to find the original invoice.
+
+2. if an account has an accounts-recevable line item, then we need to associate that back to the unapplied payment
+for that customer
+3. All versions of the auditlog invoice may have partial payments. These partial payments need to be preserved.
+
+4. Invoice created by Nexudus will NOT have unapplied payments.
+5. Invoices created by Nexudus will have a differnt invoiceId.
+6. Payments created by Nexudus will have a different format for Payment Number (DocNumber). Ex: 1428063782
+
+
+https://qbo.intuit.com/app/auditlog?selectedDate=custom&startDate=%222024-05-03T04%3A00%3A00.000Z%22&endDate=%222024-05-03T04%3A00%3A00.000Z%22&events=%5B%22all_transactions%22%5D
+
+
+
+when there are decreases in the open balance, -> use difference amount, date and customer to see if there is a payment
+    1. we should only do this when there are changes from the last version
+    2.
+
+change in balance, medata.modified, customer
+
+
+--------------
+
+https://qbo.intuit.com/app/audithistory?txnId=9755
+
+1. Payment of 350 was made on 01/09/2019
+2. I dont see an unapplied payment for this invoice under Customers & Leads

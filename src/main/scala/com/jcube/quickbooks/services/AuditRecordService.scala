@@ -34,7 +34,6 @@ object AuditRecordService {
       }
 
       override def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
-        //implicit val decoder: Decoder[AuditRecords] = AuditRecords.auditRecordsWithTransactionsDecoder
         val request = AuditRequest.forId(cfg, id, until)
         post[AuditRequest, AuditRecords](request, config.auditUrl).map {
           auditRecords =>

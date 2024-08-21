@@ -32,6 +32,7 @@ trait WireMockSupport extends BeforeAndAfterAll with EitherValues {
          |    url = "$url"
          |  }
          |  online {
+         |    baseUrl = "$url"
          |    itemUrl = "$url/item"
          |    accountUrl = "$url/account"
          |    invoiceUrl = "$url/invoice"

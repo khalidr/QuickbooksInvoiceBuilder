@@ -28,7 +28,8 @@ class InvoiceETLSpec extends AsyncUnitSpec {
       mock[AccountService[IO]],
       mock[InvoiceService[IO]],
       mock[PaymentService[IO]],
-      mock[AuditRecordService[IO]]) {
+      mock[AuditRecordService[IO]],
+      mock[UnappliedPaymentsProvider[IO]]) {
 
       override protected def run(offset: AuditRequest.AuditRequestOffset): IO[PageInfo] = {
         val oldCount = unprocessedAuditRecords.get()

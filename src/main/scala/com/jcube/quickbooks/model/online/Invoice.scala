@@ -9,7 +9,7 @@ import io.estatico.newtype.macros.newtype
 
 import java.time.LocalDate
 
-case class QueryResponse(
+case class InvoiceQueryResponse(
                           invoice: List[Invoice],
                           startPosition: Int,
                           maxResults: Int,

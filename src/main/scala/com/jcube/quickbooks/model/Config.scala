@@ -15,6 +15,7 @@ import com.typesafe.config.{Config => TypeSafeConfig}
 case class Config(realmId: RealmId,
                   authorization: Auth,
                   cookie: Cookie,
+                  baseUrl: Uri,
                   auditUrl: Uri,
                   itemUri: Uri,
                   accountUri: Uri,
@@ -50,9 +51,10 @@ object Config {
       itemUrl <- Uri.parse(typeSafeConfig.getString("app.online.itemUrl"))
       invoiceUrl <- Uri.parse(typeSafeConfig.getString("app.online.invoiceUrl"))
       paymentUrl <- Uri.parse(typeSafeConfig.getString("app.online.paymentUrl"))
+      baseUrl <- Uri.parse(typeSafeConfig.getString("app.online.baseUrl"))
       batchSize <- Either.catchNonFatal(typeSafeConfig.getInt("app.audit.batchSize")).leftMap(_.getMessage)
     } yield {
-      Config(RealmId(realm), auth, cookie, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, BatchSize(batchSize), range)
+      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, BatchSize(batchSize), range)
     }
 
     errorOr.leftMap(LoadError)

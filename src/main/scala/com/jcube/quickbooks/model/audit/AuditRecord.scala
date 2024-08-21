@@ -2,8 +2,10 @@ package com.jcube.quickbooks.model.audit
 
 import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType
+import com.jcube.quickbooks.model.audit.Line.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import enumeratum._
+import io.circe.Decoder.Result
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
@@ -108,13 +110,21 @@ case class Line(
                  detailType: Option[DetailType],
                  itemRateType: Option[String],
                  description: Option[String],
-                 taxRateId: Option[Int]
+                 taxRateId: Option[Int],
+                 customerId: CustomerId,
+                 accountReceivablePaidState: Option[AccountsReceivablePaidState]
                )
 
 object Line {
   /*implicit val decoder: Decoder[Line] = deriveDecoder
   implicit val encoder: Encoder[Line] = deriveEncoder*/
+  @newtype case class CustomerId(value: String)
+  object CustomerId  {
+    implicit val decoder: Decoder[CustomerId] = (c: HCursor) => c.as[String].map(CustomerId.apply)
+  }
 }
+
+
 
 case class Transaction(
 //                        date: String,
@@ -303,6 +313,15 @@ object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionT
   case object RECEIVED_PAYMENT extends TransactionType
 
   override def values: IndexedSeq[TransactionType] = findValues
+}
+
+sealed trait AccountsReceivablePaidState extends EnumEntry
+
+object AccountsReceivablePaidState extends Enum[AccountsReceivablePaidState] with CirceEnum[AccountsReceivablePaidState] {
+  case object NEEDS_TO_BE extends AccountsReceivablePaidState
+  case object HAS_BEEN extends AccountsReceivablePaidState
+
+  override def values: IndexedSeq[AccountsReceivablePaidState] = findValues
 }
 
 

@@ -32,7 +32,6 @@ case class LoadError(msg: String) extends AppError(Some(msg), none)
 case class IntuitResponseError(url: Uri, status: StatusCode, errors: String, time: Option[ZonedDateTime], requestBody: Option[String], cause: Option[Throwable])
   extends AppError(s"url: $url status: $status ${time.map(t => s"time: $t").getOrElse("")} ${requestBody.map(b => s"request Body: $b").getOrElse("")} errors: $errors".some, cause)
 
-
 object IntuitResponseError {
   def apply(url: Uri, status: StatusCode, errors: List[FaultError], time: Option[ZonedDateTime], requestBody: Option[String], cause: Option[Throwable]): IntuitResponseError =
     IntuitResponseError(url, status, errors.mkString(": "), time, requestBody, cause)

@@ -27,6 +27,7 @@ val Versions = new {
   val scalaxb = "1.12.0"
   val mockito = "1.17.37"
   val scalaCheckShapeless = "1.3.2"
+  val quickLens = "1.9.7"
 }
 
 scalacOptions += "-Ymacro-annotations"
@@ -52,8 +53,7 @@ libraryDependencies ++= {
     "io.estatico" %% "newtype" % newType,
     //"com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
     "io.circe" %% "circe-literal" % circeVersion,
-
-
+    "com.softwaremill.quicklens" %% "quicklens" % quickLens,
 
     // Tests
     "org.scalatestplus" %% "scalacheck-1-18" % scalaTestScalaCheck % Test,
