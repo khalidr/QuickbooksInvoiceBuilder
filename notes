@@ -38,3 +38,23 @@ https://qbo.intuit.com/app/audithistory?txnId=9755
 
 1. Payment of 350 was made on 01/09/2019
 2. I dont see an unapplied payment for this invoice under Customers & Leads
+
+-----------------
+
+
+8/23/24
+1. separate payment linking process from invoice restoration
+2. if we cant find associated payments to link to an invoice, then report
+3. if two payments exists on the same date for the same client for the same amount then we can just choose one.
+4. Payment splitting is possible but is an outlier.
+5. REport which customers and invoices we restored.
+6. write tests that each unapplied payment is actually being picked up
+7. Add a prefix to the to the invoiceNo (DocNumber) to identify restored invoices.
+8. In payment linking process, report which payments were linked to what invoice.
+
+
+
+test:
+partial payments of 225 made on
+7/27/23
+10/18/23

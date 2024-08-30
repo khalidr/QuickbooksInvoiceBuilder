@@ -6,6 +6,7 @@ import com.jcube.quickbooks.model.Account.AccountId
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
+import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.ItemResponse.ItemId
 import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountResponse, EmptyId, MappingError}
@@ -30,7 +31,7 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       taxLines <- taxAuditLines.map(buildInvoiceLineFromTax(_, transaction.id)).sequence
     } yield
       Invoice.create(
-        docNumber = transaction.referenceNumber,
+        docNumber = DocNumber(transaction.referenceNumber),
         line = invoiceLines,
         customerRef =
           CustomerRef(

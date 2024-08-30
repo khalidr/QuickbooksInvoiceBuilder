@@ -2,7 +2,7 @@ package com.jcube.quickbooks.model.online
 
 
 import cats.implicits.catsSyntaxOptionId
-import com.jcube.quickbooks.model.online.Invoice.InvoiceId
+import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import enumeratum._
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
@@ -28,7 +28,7 @@ case class Invoice(
                     //                    metaData: MetaData,
                     //                    customField: List[CustomField],
                     Id: Option[InvoiceId],
-                    DocNumber: String,
+                    DocNumber: DocNumber,
                     //                    txnDate: String,
                     //                    currencyRef: CurrencyRef,
                     //LinkedTxn: List[LinkedTxn],
@@ -145,7 +145,7 @@ object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
 
 object Invoice {
   def create(
-              docNumber: String,
+              docNumber: DocNumber,
               line: List[Line],
               txnTaxDetail: TxnTaxDetail,
               customerRef: CustomerRef,
@@ -166,5 +166,11 @@ object Invoice {
     implicit val decoder: Decoder[InvoiceId] = (c: HCursor) => c.as[String].map(InvoiceId.apply)
     implicit val encoder: Encoder[InvoiceId] = (a: InvoiceId) => Json.fromString(a.value)
 
+  }
+
+  @newtype case class DocNumber(value: String)
+  object DocNumber {
+    implicit val decoder: Decoder[DocNumber] = (c: HCursor) => c.as[String].map(DocNumber.apply)
+    implicit val encoder: Encoder[DocNumber] = (a: DocNumber) => Json.fromString(a.value)
   }
 }

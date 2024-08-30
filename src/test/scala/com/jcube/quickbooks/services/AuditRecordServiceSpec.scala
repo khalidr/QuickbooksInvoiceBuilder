@@ -35,8 +35,8 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     {
       for {
-        ids <- service.getDeletedIds(dateRange, Zero)
-        record <- service.getDeletedInvoice(ids.auditIds.head, dateRange.upperBound)
+        ids <- service.getDeletedRecordIds(dateRange, Zero)
+        record <- service.getDeletedRecord(ids.auditIds.head, dateRange.upperBound)
       } yield record
     }.asserting { maybeRecord =>
       maybeRecord.logs should not be empty
@@ -46,7 +46,7 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
   it should "fetch a real deleted invoice" in {
     val cfg = Config.load().value
 
-    AuditRecordService[IO](cfg).getDeletedInvoice(AuditId("14828"), ZonedDateTime.now()).asserting {rec =>
+    AuditRecordService[IO](cfg).getDeletedRecord(AuditId("14828"), ZonedDateTime.now()).asserting { rec =>
       rec.logs.size shouldBe 6
     }
   }

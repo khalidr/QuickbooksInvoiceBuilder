@@ -4,7 +4,7 @@ package com.jcube.quickbooks.services
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps}
 import com.jcube.quickbooks.model.online.Invoice
-import com.jcube.quickbooks.model.online.Invoice.InvoiceId
+import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import io.circe.{Decoder, Encoder}
 import org.typelevel.log4cats.Logger
@@ -25,7 +25,7 @@ object InvoiceService {
 
       override def create(invoice: Invoice): F[InvoiceId] = {
         //todo temporary tag to identify newly created invoices
-        val withUpdatedDocNumber = invoice.copy(DocNumber = invoice.DocNumber.appendedAll("_KREID_TEST"))
+        val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.appendedAll("R:")))
 
         logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).spaces2) >>
           post[Invoice, Invoice](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {

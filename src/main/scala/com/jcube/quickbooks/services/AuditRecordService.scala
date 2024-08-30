@@ -12,11 +12,11 @@ import io.circe.Encoder
 import java.time.ZonedDateTime
 
 trait AuditRecordService[F[_]] {
-  def getDeletedIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds]
+  def getDeletedRecordIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds]
 
-  def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords]
+  def getDeletedRecord(id: AuditId, until: ZonedDateTime): F[AuditRecords]
 
-  def getDeletedInvoices(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])]
+  def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])]
 }
 
 object AuditRecordService {
@@ -24,7 +24,7 @@ object AuditRecordService {
     new RestService[F] with AuditRecordService[F] {
       override protected def config: Config = cfg
 
-      override def getDeletedIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds] = {
+      override def getDeletedRecordIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds] = {
         val request = AuditRequest.forRange(config, range, offset, DELETE)
         val value = post[AuditRequest, AuditRecords](request, config.auditUrl)
 
@@ -33,7 +33,7 @@ object AuditRecordService {
         }
       }
 
-      override def getDeletedInvoice(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
+      override def getDeletedRecord(id: AuditId, until: ZonedDateTime): F[AuditRecords] = {
         val request = AuditRequest.forId(cfg, id, until)
         post[AuditRequest, AuditRecords](request, config.auditUrl).map {
           auditRecords =>
@@ -47,9 +47,9 @@ object AuditRecordService {
         }
       }
 
-      override def getDeletedInvoices(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
+      override def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
         ids.auditIds.traverse { auditId =>
-          getDeletedInvoice(auditId, until)
+          getDeletedRecord(auditId, until)
         }.flatMap { records =>
           ids.pageInfo match {
             case Some(info) => (info, records).pure
