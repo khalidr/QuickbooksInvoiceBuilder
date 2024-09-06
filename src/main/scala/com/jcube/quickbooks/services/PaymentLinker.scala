@@ -1,8 +1,9 @@
 package com.jcube.quickbooks.services
 
-import cats.MonadThrow
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
+import com.jcube.quickbooks.PaymentLinkerCsvLogger
+import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.audit.What
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{InvoiceIdWithAuditId, Payment}
@@ -25,9 +26,7 @@ class PaymentLinkerInterpreter[F[_] : Async](
                                               paymentsProvider: UnappliedPaymentsProvider[F]
                                             ) extends PaymentLinker[F] {
   private val logger: Logger[F] = Slf4jLogger.getLogger[F]
-  private val idLogger: Logger[F] = Slf4jLogger.getLoggerFromName[F]("com.jcube.quickbooks.services.PaymentLinker.idLogger")
-
-  idLogger.info("Invoice Id, Audit Id, Payment Ids, Failure Message")
+  private val csvLogger = PaymentLinkerCsvLogger()
 
   override def linkToInvoices(ids: List[InvoiceIdWithAuditId]): F[List[InvoiceIdAndPayment]] =
     ids.traverse { case InvoiceIdWithAuditId(invoiceId, auditId) =>
@@ -37,20 +36,23 @@ class PaymentLinkerInterpreter[F[_] : Async](
   private def linkPaymentsToInvoice(auditRecordService: AuditRecordService[F],
                                     paymentService: PaymentService[F],
                                     paymentsProvider: UnappliedPaymentsProvider[F],
-                                    invoiceId: InvoiceId, auditId: What.AuditId): F[InvoiceIdAndPayment] = {
+                                    invoiceId: InvoiceId,
+                                    auditId: What.AuditId): F[InvoiceIdAndPayment] = {
     val invoiceIdAndPaymentsF = for {
-      auditRecords <- auditRecordService.getDeletedRecord(auditId, ZonedDateTime.now)
+      maybeAuditRecords <- auditRecordService.getDeletedRecord(auditId, ZonedDateTime.now)
+      auditRecords <- maybeAuditRecords.map(_.pure).getOrElse(GeneralError(s"Audit Record not found for $auditId").raiseError)
       paymentsToLink <- paymentsProvider(auditRecords.logs)
       payments <- paymentsToLink.map(_.withLinkedInvoice(invoiceId)).sequence
       _ <- paymentService.update(payments)
-      _ <- idLogger.info(s"${invoiceId.value},${auditId.value},${payments.map(_.Id.value).mkString(";")},")
+      _ <- csvLogger.log(auditRecords.logs.headOption.flatMap(_.what.entity.TRANSACTION.map(_.contactId)), invoiceId, auditId, payments.map(_.Id))
     } yield InvoiceIdAndPayment(invoiceId, payments)
 
     invoiceIdAndPaymentsF
       .recoverWith {
         case error =>
           logger.warn(error)(s"Failed to link payments to invoice ${invoiceId.value}, auditId ${auditId.value}") >>
-            idLogger.info(s"${invoiceId.value},${auditId.value},,${error.getCause}") >> InvoiceIdAndPayment(invoiceId, List.empty).pure
+            csvLogger.logFailure(auditId, invoiceId, error) >>
+            InvoiceIdAndPayment(invoiceId, List.empty).pure
       }
   }
 }
@@ -63,4 +65,4 @@ object PaymentLinker {
     new PaymentLinkerInterpreter[F](auditRecordService, paymentService, paymentsProvider)
 }
 
-private case class InvoiceIdAndPayment(invoiceId: InvoiceId, payment: List[Payment])
+case class InvoiceIdAndPayment(invoiceId: InvoiceId, payment: List[Payment])

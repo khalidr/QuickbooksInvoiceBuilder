@@ -22,8 +22,9 @@ object Main extends IOApp.Simple {
       accountSvc = AccountService[IO](config)
       itemSvc = ItemService[IO](config)
       invoiceSvc = InvoiceService[IO](config)
-      auditService = AuditRecordService[IO](config)
-      _ <- InvoiceETL.forDateRange(config, itemSvc, accountSvc, invoiceSvc, auditService).run()
+      csvLogger = InvoiceCsvLogger.create[IO]()
+      auditService = AuditRecordService[IO](config, csvLogger)
+      _ <- InvoiceETL.forDateRange(config, itemSvc, accountSvc, invoiceSvc, auditService, csvLogger).run()
     } yield ()
 
 }
@@ -36,7 +37,8 @@ object FromFileMain extends IOApp.Simple {
       accountSvc = AccountService[IO](config)
       itemSvc = ItemService[IO](config)
       invoiceSvc = InvoiceService[IO](config)
-      auditService = AuditRecordService[IO](config)
+      csvLogger = InvoiceCsvLogger.create[IO]()
+      auditService = AuditRecordService[IO](config, csvLogger)
       _ <- InvoiceETL.forDeletedInvoicesFromFile(
         Paths.get("deleted_auditRecords_2000-05-03T04.00.00Z-2024-05-05T03.59.59Z.json"),
         config,
@@ -44,6 +46,7 @@ object FromFileMain extends IOApp.Simple {
         accountSvc,
         invoiceSvc,
         auditService,
+        csvLogger
       ).run()
     } yield ()
 }
@@ -51,9 +54,15 @@ object FromFileMain extends IOApp.Simple {
 object LinkPaymentsMain extends IOApp.Simple {
   private val invoiceIdsIO: IO[List[InvoiceIdWithAuditId]] =
     IO.fromEither(Either.catchNonFatal(Using.resource(Source.fromFile("invoiceIds.log")) {
-    _.getLines().map { line =>
-      val Array(invoiceIdString, auditIdString) = line.split(",")
-      InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim))
+    _.getLines()
+      .flatMap { line =>
+      // customerId, auditId, docNumber, invoiceId, success, errorMsg
+      val Array(_, auditIdString, _, invoiceIdString, successStr, _) = line.split(",")
+      val isSuccess = java.lang.Boolean.valueOf(successStr.trim)
+
+      if (isSuccess)
+        Some(InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim)))
+      else None
     }.toList
   }))
 
@@ -62,9 +71,10 @@ object LinkPaymentsMain extends IOApp.Simple {
       config <- Config.load().liftTo[IO]
       invoiceIdWithAuditId <- invoiceIdsIO
       paymentService = PaymentService[IO](config)
-      auditService = AuditRecordService[IO](config)
+      csvLogger = InvoiceCsvLogger.create[IO]()
+      auditService = AuditRecordService[IO](config, csvLogger)
       paymentProvider = UnappliedPaymentsProvider(paymentService)
       paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider)
-      _ = paymentLinker.linkToInvoices(invoiceIdWithAuditId)
-    } yield ???
+      _ <- paymentLinker.linkToInvoices(invoiceIdWithAuditId)
+    } yield ()
 }

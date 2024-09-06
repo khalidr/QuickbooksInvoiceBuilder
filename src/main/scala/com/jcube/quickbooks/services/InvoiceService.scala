@@ -24,8 +24,7 @@ object InvoiceService {
       override protected def config: Config = cfg
 
       override def create(invoice: Invoice): F[InvoiceId] = {
-        //todo temporary tag to identify newly created invoices
-        val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.appendedAll("R:")))
+        val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.prependedAll("R:")))
 
         logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).spaces2) >>
           post[Invoice, Invoice](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {

@@ -1,13 +1,12 @@
 package com.jcube.quickbooks.services
 
 import cats.Monad
-import cats.implicits.toTraverseOps
+import cats.implicits._
 import com.jcube.quickbooks.model.audit.AuditRecord
-import com.jcube.quickbooks.model.audit.Line.CustomerId
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
+import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
 import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentQueryKey}
-import cats.implicits._
-import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 
 import java.time.{ZoneId, ZonedDateTime}
 import scala.annotation.tailrec

@@ -2,10 +2,10 @@ package com.jcube.quickbooks.model.audit
 
 import cats.implicits.catsSyntaxOptionId
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType
-import com.jcube.quickbooks.model.audit.Line.CustomerId
+import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.online.CustomerRef
 import enumeratum._
-import io.circe.Decoder.Result
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
@@ -118,10 +118,6 @@ case class Line(
 object Line {
   /*implicit val decoder: Decoder[Line] = deriveDecoder
   implicit val encoder: Encoder[Line] = deriveEncoder*/
-  @newtype case class CustomerId(value: String)
-  object CustomerId  {
-    implicit val decoder: Decoder[CustomerId] = (c: HCursor) => c.as[String].map(CustomerId.apply)
-  }
 }
 
 
@@ -165,9 +161,17 @@ case class Transaction(
                         referenceNumber: String,
                         dueDate: Option[LocalDate],
                         email: Option[String],
-                        contactId: String,
+                        contactId: CustomerId,
                         links: Option[Links]
                       )
+
+object Transaction {
+  @newtype case class CustomerId(value: String)
+  object CustomerId  {
+    implicit val decoder: Decoder[CustomerId] = (c: HCursor) => c.as[String].map(CustomerId.apply)
+    def fromCustomerRef(customerRef: CustomerRef) = CustomerId(customerRef.value)
+  }
+}
 
 case class Links(paymentLinks: List[PaymentLink])
 

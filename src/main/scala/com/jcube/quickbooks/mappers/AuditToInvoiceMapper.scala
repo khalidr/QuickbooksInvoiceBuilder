@@ -36,7 +36,7 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
         customerRef =
           CustomerRef(
             name = entity.TX_NAME,
-            value = transaction.contactId
+            value = transaction.contactId.value
           ),
         txnTaxDetail = TxnTaxDetail(
           TaxLine = taxLines

@@ -1,10 +1,10 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.{Payment, PaymentLine, PaymentQueryKey, PaymentQueryResponse, PaymentResponse, SlimPayment}
+import com.jcube.quickbooks.model.online.{Payment, PaymentLine, PaymentQueryKey, PaymentQueryResponse, PaymentResponse}
 import io.circe.{Decoder, Encoder}
 
 trait PaymentService[F[_]] {
