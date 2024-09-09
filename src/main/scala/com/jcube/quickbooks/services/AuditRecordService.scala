@@ -57,7 +57,7 @@ object AuditRecordService {
                   id,
                   records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.map(_.customerId))).headOption,
                   records.logs.headOption.flatMap(_.what.entity.DOC_NUM),
-                  "Skipping Deleted Nexodus Invoice.") >>
+                  "Skipping Deleted Nexodus Invoice") >>
                 Option.empty[AuditRecords].pure
             else {
               records.some.pure

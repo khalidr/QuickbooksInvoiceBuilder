@@ -8,16 +8,31 @@ import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
+import java.io.FileWriter
+import java.nio.file.{Files, Paths}
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import scala.io.Source
+import scala.util.Using
 
 // csv logger
 // customerId, auditId, docNumber, invoiceId, success, errorMsg
 class InvoiceCsvLogger[F[_] : Async](logger: Logger[F]) {
+  {
+    val path = Paths.get("logs/invoices.csv")
 
-  private def now = LocalDateTime.now()
+    Using.resource(Source.fromFile(path.toFile)){f =>
+      val firstLine = f.getLines().nextOption()
+      val header = "customerId,auditId,docNumber,invoiceId,success,errorMsg,timestamp\n"
+
+      if(!firstLine.contains(header)) Files.write(path, header.getBytes)
+    }
+  }
+
+  private def now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"))
 
   def log(customerId: CustomerId, auditId: AuditId, docNumber: DocNumber, invoiceId: InvoiceId): F[Unit] =
-  logger.debug(s"${customerId.value},${auditId.value},${docNumber.value},${invoiceId.value},true,,$now")
+    logger.debug(s"${customerId.value},${auditId.value},${docNumber.value},${invoiceId.value},true,,$now")
 
 
   def logFailure(id: AuditId, customerId: Option[CustomerId], docNum: Option[String], error: String): F[Unit] = {
@@ -38,10 +53,9 @@ class InvoiceCsvLogger[F[_] : Async](logger: Logger[F]) {
 }
 
 object InvoiceCsvLogger {
-  def create[F[_] : Async](): InvoiceCsvLogger[F] =
-    {
-      val logger = Slf4jLogger.getLogger
-      new InvoiceCsvLogger(logger)
-    }
+  def create[F[_] : Async](): InvoiceCsvLogger[F] = {
+    val logger = Slf4jLogger.getLogger
+    new InvoiceCsvLogger(logger)
+  }
 }
 
