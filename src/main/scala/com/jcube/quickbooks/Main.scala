@@ -53,18 +53,20 @@ object FromFileMain extends IOApp.Simple {
 
 object LinkPaymentsMain extends IOApp.Simple {
   private val invoiceIdsIO: IO[List[InvoiceIdWithAuditId]] =
-    IO.fromEither(Either.catchNonFatal(Using.resource(Source.fromFile("invoiceIds.log")) {
-    _.getLines()
-      .flatMap { line =>
-      // customerId, auditId, docNumber, invoiceId, success, errorMsg
-      val Array(_, auditIdString, _, invoiceIdString, successStr, _) = line.split(",")
-      val isSuccess = java.lang.Boolean.valueOf(successStr.trim)
+    IO.fromEither(Either.catchNonFatal(Using.resource(Source.fromFile("logs/invoices.csv")) {
+      _.getLines()
+        .flatMap { line =>
+          //customerId,auditId,docNumber,invoiceId,success,errorMsg,timestamp
+          val Array(_, auditIdString, _, invoiceIdString, successStr, _, _) = line.split(",")
+          val isSuccess = java.lang.Boolean.valueOf(successStr.trim)
 
-      if (isSuccess)
-        Some(InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim)))
-      else None
-    }.toList
-  }))
+          if (isSuccess)
+            Some(InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim)))
+          else
+            None
+
+        }.toList
+    }))
 
   override def run: IO[Unit] =
     for {
