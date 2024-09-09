@@ -42,7 +42,8 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
           TaxLine = taxLines
         ),
         dueDate = transaction.dueDate,
-        clientEmail = transaction.email.map(BillEmail)
+        clientEmail = transaction.email.map(BillEmail),
+        txnDate = transaction.date
       )
   }
 

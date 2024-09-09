@@ -10,11 +10,11 @@ import io.estatico.newtype.macros.newtype
 import java.time.LocalDate
 
 case class InvoiceQueryResponse(
-                          invoice: List[Invoice],
-                          startPosition: Int,
-                          maxResults: Int,
-                          totalCount: Int
-                        )
+                                 invoice: List[Invoice],
+                                 startPosition: Int,
+                                 maxResults: Int,
+                                 totalCount: Int
+                               )
 
 case class Invoice(
                     //                    allowIPNPayment: Boolean,
@@ -43,7 +43,8 @@ case class Invoice(
                     //                    applyTaxAfterDiscount: Boolean,
                     //                    printStatus: String,
                     //                    emailStatus: String,
-                          BillEmail: Option[BillEmail],
+                    BillEmail: Option[BillEmail],
+                    TxnDate: Option[LocalDate]
                     //                    balance: Double,
                     //                    taxExemptionRef: Option[TaxExemptionRef]
                   )
@@ -150,7 +151,8 @@ object Invoice {
               txnTaxDetail: TxnTaxDetail,
               customerRef: CustomerRef,
               dueDate: Option[LocalDate],
-              clientEmail: Option[BillEmail]
+              clientEmail: Option[BillEmail],
+              txnDate: Option[LocalDate]
             ): Invoice = Invoice(
     Id = None,
     Line = line,
@@ -158,10 +160,12 @@ object Invoice {
     TxnTaxDetail = txnTaxDetail,
     CustomerRef = customerRef,
     DueDate = dueDate,
-    BillEmail = clientEmail
+    BillEmail = clientEmail,
+    TxnDate = txnDate
   )
 
   @newtype case class InvoiceId(value: String)
+
   object InvoiceId {
     implicit val decoder: Decoder[InvoiceId] = (c: HCursor) => c.as[String].map(InvoiceId.apply)
     implicit val encoder: Encoder[InvoiceId] = (a: InvoiceId) => Json.fromString(a.value)
@@ -169,6 +173,7 @@ object Invoice {
   }
 
   @newtype case class DocNumber(value: String)
+
   object DocNumber {
     implicit val decoder: Decoder[DocNumber] = (c: HCursor) => c.as[String].map(DocNumber.apply)
     implicit val encoder: Encoder[DocNumber] = (a: DocNumber) => Json.fromString(a.value)

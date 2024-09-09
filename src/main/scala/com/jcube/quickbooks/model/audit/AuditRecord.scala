@@ -123,7 +123,7 @@ object Line {
 
 
 case class Transaction(
-//                        date: String,
+                        date: Option[LocalDate],
 //                        homeAmount: Double,
 //                        homeCostAmount: Option[Double],
 //                        //  metadata: Metadata,
@@ -214,7 +214,7 @@ case class Entity(
                    //                   ACTION_TYPE_ID: String,
                    ELEMENTID: String,
                    //                   TX_CURRENCY_TYPE: String,
-                   //                   TX_DATE: String,
+                                      TX_DATE: Option[LocalDate],
                    //                   op_type: String,
                    //                   AUDIT_DATE_TIME: String,
                    //                   TX_ACCOUNT: String,
