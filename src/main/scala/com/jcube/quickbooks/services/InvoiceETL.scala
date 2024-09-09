@@ -89,7 +89,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
     }.void
 
   private def mockLoad(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {
-    csvLogger.log(CustomerId("customerId"), invoiceAndAuditId._2, DocNumber("docNumber"), invoiceAndAuditId._1.Id.getOrElse(InvoiceId("invoiceId"))) >> logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.spaces2) >> ().pure
+    csvLogger.log(CustomerId("customerId"), invoiceAndAuditId._2, DocNumber("docNumber"), invoiceAndAuditId._1.Id.getOrElse(InvoiceId("invoiceId"))) >> logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.noSpaces) >> ().pure
   }
 
   private def loadInvoice(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {

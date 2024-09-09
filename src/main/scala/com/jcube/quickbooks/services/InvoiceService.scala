@@ -26,7 +26,7 @@ object InvoiceService {
       override def create(invoice: Invoice): F[InvoiceId] = {
         val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.prependedAll("R:")))
 
-        logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).spaces2) >>
+        logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).noSpaces) >>
           post[Invoice, Invoice](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {
             _.Id.map(_.pure).getOrElse(GeneralError(s"Invoice Id was empty. $invoice").raiseError)
           }

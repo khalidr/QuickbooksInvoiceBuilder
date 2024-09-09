@@ -28,6 +28,8 @@ val Versions = new {
   val mockito = "1.17.37"
   val scalaCheckShapeless = "1.3.2"
   val quickLens = "1.9.7"
+  val catsRetry = "3.1.3"
+  val scaffeine = "5.3.0"
 }
 
 scalacOptions += "-Ymacro-annotations"
@@ -54,6 +56,8 @@ libraryDependencies ++= {
     //"com.typesafe.scala-logging" %% "scala-logging" % scalaLogging,
     "io.circe" %% "circe-literal" % circeVersion,
     "com.softwaremill.quicklens" %% "quicklens" % quickLens,
+    "com.github.cb372" %% "cats-retry" % catsRetry intransitive(),
+    "com.github.blemale" %% "scaffeine" % scaffeine,
 
     // Tests
     "org.scalatestplus" %% "scalacheck-1-18" % scalaTestScalaCheck % Test,

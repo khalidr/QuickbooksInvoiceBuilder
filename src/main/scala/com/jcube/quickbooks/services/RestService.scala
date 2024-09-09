@@ -2,7 +2,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.effect.kernel.Resource
-import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
+import cats.implicits.{catsSyntaxOptionId, catsSyntaxSemigroup, toTraverseOps}
 import cats.syntax.applicative._
 import cats.syntax.applicativeError._
 import cats.syntax.either._
@@ -14,13 +14,20 @@ import io.circe.syntax._
 import io.circe.{Decoder, Encoder, Json}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
+import retry.RetryPolicies.limitRetries
+import retry._
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
 import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, basicRequest}
 import sttp.model.{HeaderNames, MediaType, Uri}
 
+import java.net.ConnectException
+import scala.concurrent.duration.DurationInt
+
 abstract class RestService[F[_] : Async] {
   protected def config: Config
+
+  private def retryPolicy: RetryPolicy[F] = limitRetries(5) |+| RetryPolicies.exponentialBackoff(100.millis)
 
   private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
@@ -31,26 +38,44 @@ abstract class RestService[F[_] : Async] {
     .header(HeaderNames.Authorization, config.authorization.value)
     .cookie("provisional_ivid", config.cookie.value.trim)
     .header(HeaderNames.Accept, MediaType.ApplicationJson.toString())
-    //.header("intuit-company-id", "0000000000")
+  //.header("intuit-company-id", "0000000000")
+
+  private def isWorthRetrying(error: Throwable): F[Boolean] = error match {
+    case i: IntuitResponseError if i.status.isServerError => true.pure
+    case _: ConnectException => true.pure
+    case _ => false.pure
+  }
+
+  private def onRetryError(error: Throwable, details: RetryDetails) =
+    logger.warn(error)(s"Error encountered on attempt ${details.retriesSoFar + 1}: ${error.getMessage}")
+
+  private def retry[Rs](action: => F[Rs]) =
+    retryingOnSomeErrors(
+      policy = retryPolicy,
+      isWorthRetrying = isWorthRetrying,
+      onError = onRetryError
+    )(action)
 
   protected def get[Rs: Decoder](url: Uri): F[Rs] =
-    backend.use { backend =>
-      baseRequest
-        .get(url)
-        .response(asJson[Json])
-        .send(backend)
-        .flatMap { response =>
-          response.code match {
-            case code if code.isSuccess =>
-              response.body match {
-                case Right(data) => logger.debug(s"Raw Response: ${data.spaces2}") >> data.as[Rs].liftTo
-                case Left(err) =>
-                  RestClientError(url, err.getMessage, err.some).raiseError
-              }
-            case _ =>
-              handleErrorResponse(url, response, None)
+    retry {
+      backend.use { backend =>
+        baseRequest
+          .get(url)
+          .response(asJson[Json])
+          .send(backend)
+          .flatMap { response =>
+            response.code match {
+              case code if code.isSuccess =>
+                response.body match {
+                  case Right(data) => logger.debug(s"Response from $url: ${data.noSpaces}") >> data.as[Rs].liftTo
+                  case Left(err) =>
+                    RestClientError(url, err.getMessage, err.some).raiseError
+                }
+              case _ =>
+                handleErrorResponse(url, response, None)
+            }
           }
-        }
+      }
     }
 
   private def handleErrorResponse[Rs](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Json]], request: Option[Json]): F[Rs] = {
@@ -66,7 +91,7 @@ abstract class RestService[F[_] : Async] {
               decode[Json](responseBody)
                 .fold(err => {
                   RestClientError(url,
-                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.spaces2}").getOrElse("")}", err.some
+                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.noSpaces}").getOrElse("")}", err.some
                   ).raiseError
                 },
                   iResp => {
@@ -86,47 +111,51 @@ abstract class RestService[F[_] : Async] {
   }
 
   protected def post[Rq, Rs](body: Rq, url: Uri)(implicit rq: Encoder[Rq], rs: Decoder[Rs]): F[Rs] =
-    backend
-      .use { backend =>
-        val requestBody = body.asJson
-        logger.debug(s"Request: ${requestBody.spaces2}") >>
-        baseRequest
-          .post(url)
-          .body(requestBody)
-          .response(asJson[Json])
-          .send(backend)
-          .flatMap { response =>
+    retry {
+      backend
+        .use { backend =>
+          val requestBody = body.asJson
+          logger.debug(s"Request to $url: ${requestBody.noSpaces}") >>
+            baseRequest
+              .post(url)
+              .body(requestBody)
+              .response(asJson[Json])
+              .send(backend)
+              .flatMap { response =>
 
-            response.code match {
-              case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, { json =>
-                logger.debug(s"Raw Response: ${json.spaces2}") >> json.as[Rs].liftTo
-              })
-              case _ => handleErrorResponse(url, response, requestBody.some)
-            }
-          }
-      }
+                response.code match {
+                  case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, { json =>
+                    logger.debug(s"Response from $url: ${json.noSpaces}") >> json.as[Rs].liftTo
+                  })
+                  case _ => handleErrorResponse(url, response, requestBody.some)
+                }
+              }
+        }
+    }
 
   protected def post[Rq](body: Rq, url: Uri)(implicit rq: Encoder[Rq]): F[Unit] =
-    backend
-      .use { backend =>
-        val requestBody = body.asJson
-        logger.debug(s"Request: ${requestBody.spaces2}") >>
-        baseRequest
-          .post(url)
-          .body(requestBody)
-          .send(backend)
-          .flatMap { response =>
-            response.code match {
-              case code if code.isSuccess =>
-                response.body.fold(err => RestClientError(url, err, None).raiseError, { jsonString =>
-                  logger.debug(s"Raw Response: $jsonString") >> ().pure
-                })
-              case _ =>
-                response.body match {
-                  case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None).raiseError
-                  case Right(_) => ().pure
+    retry {
+      backend
+        .use { backend =>
+          val requestBody = body.asJson
+          logger.debug(s"Request to $url: ${requestBody.noSpaces}") >>
+            baseRequest
+              .post(url)
+              .body(requestBody)
+              .send(backend)
+              .flatMap { response =>
+                response.code match {
+                  case code if code.isSuccess =>
+                    response.body.fold(err => RestClientError(url, err, None).raiseError, { jsonString =>
+                      logger.debug(s"Response from $url: $jsonString") >> ().pure
+                    })
+                  case _ =>
+                    response.body match {
+                      case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None).raiseError
+                      case Right(_) => ().pure
+                    }
                 }
-            }
-          }
-      }
+              }
+        }
+    }
 }
