@@ -84,8 +84,8 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] =
     invoices.traverse {
-      mockLoad
-      //loadInvoice
+      //mockLoad
+      loadInvoice
     }.void
 
   private def mockLoad(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {

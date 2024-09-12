@@ -8,7 +8,6 @@ import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-import java.io.FileWriter
 import java.nio.file.{Files, Paths}
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -16,7 +15,7 @@ import scala.io.Source
 import scala.util.Using
 
 // csv logger
-// customerId, auditId, docNumber, invoiceId, success, errorMsg
+// customerId, auditId, docNumber, invoiceId, success, errorMsg, timestamp
 class InvoiceCsvLogger[F[_] : Async](logger: Logger[F]) {
   {
     val path = Paths.get("logs/invoices.csv")
