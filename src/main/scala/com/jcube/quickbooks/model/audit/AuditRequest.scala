@@ -37,7 +37,10 @@ object AuditRequest {
   implicit val realmIdEncoder: Encoder[RealmId] = (a: RealmId) => Json.fromString(a.value)
   implicit val encoder: Encoder.AsObject[AuditRequest] = deriveEncoder[AuditRequest]
 
-  case class DateRange(lowerBound: ZonedDateTime, upperBound: ZonedDateTime)
+  case class DateRange(lowerBound: ZonedDateTime, upperBound: ZonedDateTime) {
+    def dateIsIn(date: ZonedDateTime): Boolean =
+      (lowerBound.isBefore(date) || lowerBound.isEqual(date)) && (upperBound.isAfter(date) || upperBound.isEqual(date))
+  }
 
   @newtype case class AuditRequestOffset(value: Int)
 

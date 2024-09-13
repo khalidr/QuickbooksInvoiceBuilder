@@ -7,14 +7,8 @@ import enumeratum._
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
-import java.time.LocalDate
+import java.time.{LocalDate, ZonedDateTime}
 
-case class InvoiceQueryResponse(
-                                 invoice: List[Invoice],
-                                 startPosition: Int,
-                                 maxResults: Int,
-                                 totalCount: Int
-                               )
 
 case class Invoice(
                     //                    allowIPNPayment: Boolean,
@@ -127,7 +121,7 @@ case class SalesTermRef(
                          name: String
                        )
 
-case class BillEmail(address: String)
+case class BillEmail(Address: String)
 
 case class TaxExemptionRef()
 
@@ -179,3 +173,5 @@ object Invoice {
     implicit val encoder: Encoder[DocNumber] = (a: DocNumber) => Json.fromString(a.value)
   }
 }
+
+case class InvoiceResponse(Invoice: Invoice, time: ZonedDateTime)

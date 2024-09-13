@@ -3,7 +3,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps}
-import com.jcube.quickbooks.model.online.Invoice
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceResponse}
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import io.circe.{Decoder, Encoder}
@@ -17,7 +17,7 @@ trait InvoiceService[F[_]] {
 
 object InvoiceService {
   def apply[F[_] : Async](cfg: Config)
-                         (implicit encoder: Encoder[Invoice], decoder: Decoder[Invoice]): InvoiceService[F] =
+                         (implicit encoder: Encoder[Invoice], decoder: Decoder[InvoiceResponse]): InvoiceService[F] =
     new RestService[F] with InvoiceService[F] {
       implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
@@ -27,8 +27,8 @@ object InvoiceService {
         val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.prependedAll("R:")))
 
         logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).noSpaces) >>
-          post[Invoice, Invoice](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {
-            _.Id.map(_.pure).getOrElse(GeneralError(s"Invoice Id was empty. $invoice").raiseError)
+          post[Invoice, InvoiceResponse](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {
+            _.Invoice.Id.map(_.pure).getOrElse(GeneralError(s"Invoice Id was empty. $invoice").raiseError)
           }
       }
     }

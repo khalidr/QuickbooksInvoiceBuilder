@@ -47,7 +47,6 @@ abstract class RestService[F[_] : Async] {
   }
 
   private def onRetryError(error: Throwable, details: RetryDetails) = {
-    println(s"Error encountered on attempt ${details.retriesSoFar + 1}: ${error.getMessage}")
     logger.warn(error)(s"Error encountered on attempt ${details.retriesSoFar + 1}: ${error.getMessage}")
   }
 

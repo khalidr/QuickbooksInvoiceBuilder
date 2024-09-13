@@ -34,7 +34,7 @@ change in balance, medata.modified, customer
 
 --------------
 
-https://qbo.intuit.com/app/audithistory?txnId=9755
+https://qbo.intuit.com/app/audithistory?txnId=32513
 
 
 1. Payment of 350 was made on 01/09/2019
@@ -59,3 +59,10 @@ test:
 partial payments of 225 made on
 7/27/23
 10/18/23
+
+---------------------
+
+9/12/2024
+- add the auditId url in report
+- skip all audit records between timeperiod, regardless of docnum length
+

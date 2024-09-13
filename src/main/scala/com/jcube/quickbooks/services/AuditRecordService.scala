@@ -1,19 +1,20 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.Async
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.InvoiceCsvLogger
+import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
-import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import io.circe.Encoder
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.time.ZonedDateTime
 
 trait AuditRecordService[F[_]] {
-  def getDeletedRecordIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds]
+  def getDeletedRecordIds(offset: AuditRequestOffset): F[AuditIds]
 
   def getDeletedRecord(id: AuditId, until: ZonedDateTime): F[Option[AuditRecords]]
 
@@ -23,10 +24,11 @@ trait AuditRecordService[F[_]] {
 object AuditRecordService {
   def apply[F[_] : Async](cfg: Config, invoiceAuditIdLogger: InvoiceCsvLogger[F])(implicit encoder: Encoder[AuditRequest]): AuditRecordService[F] =
     new RestService[F] with AuditRecordService[F] {
+      private val logger = Slf4jLogger.getLogger
       override protected def config: Config = cfg
 
-      override def getDeletedRecordIds(range: DateRange, offset: AuditRequestOffset): F[AuditIds] = {
-        val request = AuditRequest.forRange(config, range, offset, DELETE)
+      override def getDeletedRecordIds(offset: AuditRequestOffset): F[AuditIds] = {
+        val request = AuditRequest.forRange(config, config.dateRange, offset, DELETE)
         val value = post[AuditRequest, AuditRecords](request, config.auditUrl)
 
         value.map {
@@ -49,15 +51,13 @@ object AuditRecordService {
 
         auditRecordsF.flatMap {
           records =>
-            if (records.logs.flatMap(_.what.entity.DOC_NUM.toList).distinct.forall {
-              docNum => docNum.forall(_.isDigit) && docNum.length > 5
-            })
+            if (records.logs.map(_.when.createdDate).distinct.minOption.exists(minCreatedDate => config.dateRange.dateIsIn(minCreatedDate)))
               invoiceAuditIdLogger
                 .logFailure(
                   id,
                   records.logs.flatMap(_.what.entity.TRANSACTION.toList.flatMap(_.lines.map(_.customerId))).headOption,
                   records.logs.headOption.flatMap(_.what.entity.DOC_NUM),
-                  "Skipping Deleted Nexodus Invoice") >>
+                  "Skipping Nexodus Audit Record") >>
                 Option.empty[AuditRecords].pure
             else {
               records.some.pure
@@ -68,6 +68,12 @@ object AuditRecordService {
       override def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
         ids.auditIds.traverse { auditId =>
           getDeletedRecord(auditId, until)
+            .recoverWith {
+            case error =>
+              logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>
+              invoiceAuditIdLogger.logFailure(auditId, None, error) >>
+              Option.empty[AuditRecords].pure
+          }
         }.flatMap { records =>
           ids.pageInfo match {
             case Some(info) => (info, records.flatMap(_.toList)).pure

@@ -58,7 +58,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
-    auditRecordService.getDeletedRecordIds(config.dateRange, offset)
+    auditRecordService.getDeletedRecordIds(offset)
       .flatMap(auditRecordService.getDeletedRecords(_, ZonedDateTime.now()))
 
   protected def transform(auditRecords: List[AuditRecords]): F[List[(Invoice, AuditId)]] = {
@@ -84,12 +84,12 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] =
     invoices.traverse {
-      //mockLoad
-      loadInvoice
+      mockLoad
+      //loadInvoice
     }.void
 
   private def mockLoad(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {
-    csvLogger.log(CustomerId("customerId"), invoiceAndAuditId._2, DocNumber("docNumber"), invoiceAndAuditId._1.Id.getOrElse(InvoiceId("invoiceId"))) >> logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.noSpaces) >> ().pure
+    csvLogger.log(CustomerId.fromCustomerRef(invoiceAndAuditId._1.CustomerRef), invoiceAndAuditId._2, invoiceAndAuditId._1.DocNumber, invoiceAndAuditId._1.Id.getOrElse(InvoiceId("invoiceId"))) >> logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.noSpaces) >> ().pure
   }
 
   private def loadInvoice(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {

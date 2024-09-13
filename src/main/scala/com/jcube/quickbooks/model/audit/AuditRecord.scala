@@ -10,7 +10,8 @@ import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
-import java.time.{LocalDate, ZonedDateTime}
+import java.time.format.DateTimeFormatter
+import java.time.{LocalDate, LocalDateTime, ZonedDateTime}
 
 
 case class Metadata(
@@ -121,43 +122,42 @@ object Line {
 }
 
 
-
 case class Transaction(
                         date: Option[LocalDate],
-//                        homeAmount: Double,
-//                        homeCostAmount: Option[Double],
-//                        //  metadata: Metadata,
-//                        //  addresses: List[String],
-//                        customFields: List[String],
-//                        tagIds: List[String],
-//                        shippingInfo: Map[String, String],
-//                        externalTransactionReferences: List[ExternalTransactionReference],
+                        //                        homeAmount: Double,
+                        //                        homeCostAmount: Option[Double],
+                        //                        //  metadata: Metadata,
+                        //                        //  addresses: List[String],
+                        //                        customFields: List[String],
+                        //                        tagIds: List[String],
+                        //                        shippingInfo: Map[String, String],
+                        //                        externalTransactionReferences: List[ExternalTransactionReference],
                         `type`: TransactionType,
-//                        isModifiedInClosedPeriod: Boolean,
-//                        balance: Double,
-//                        purchaseOrderInfo: Map[String, String],
-//                        journalEntryInfo: JournalEntryInfo,
-//                        currency: Currency,
-//                        estimateInfo: Map[String, String],
-//                        voided: Boolean,
+                        //                        isModifiedInClosedPeriod: Boolean,
+                        //                        balance: Double,
+                        //                        purchaseOrderInfo: Map[String, String],
+                        //                        journalEntryInfo: JournalEntryInfo,
+                        //                        currency: Currency,
+                        //                        estimateInfo: Map[String, String],
+                        //                        voided: Boolean,
                         id: String,
-//                        sourceEntityVersion: Int,
+                        //                        sourceEntityVersion: Int,
                         lines: List[Line],
-//                        merchantAccountServiceInfo: Map[String, Double],
-//                        amount: Double,
-//                        deliveryInfo: Map[String, String],
-//                        //netAmount: Double,
-//                        //approval: Map[String, String],
-//                        active: Boolean,
-//                        //costAmount: Double,
-//                        nonPostingTransactionInfo: Map[String, String],
-//                        version: Int,
-//                        accountId: String,
-//                        companyId: String,
-//                        customFieldValues: List[String],
-//                        exceptionFlag: Boolean,
-//                        lastModified: String,
-//                        indirectTaxInfo: Map[String, Double],
+                        //                        merchantAccountServiceInfo: Map[String, Double],
+                        //                        amount: Double,
+                        //                        deliveryInfo: Map[String, String],
+                        //                        //netAmount: Double,
+                        //                        //approval: Map[String, String],
+                        //                        active: Boolean,
+                        //                        //costAmount: Double,
+                        //                        nonPostingTransactionInfo: Map[String, String],
+                        //                        version: Int,
+                        //                        accountId: String,
+                        //                        companyId: String,
+                        //                        customFieldValues: List[String],
+                        //                        exceptionFlag: Boolean,
+                        //                        lastModified: String,
+                        //                        indirectTaxInfo: Map[String, Double],
                         referenceNumber: String,
                         dueDate: Option[LocalDate],
                         email: Option[String],
@@ -214,7 +214,7 @@ case class Entity(
                    //                   ACTION_TYPE_ID: String,
                    ELEMENTID: String,
                    //                   TX_CURRENCY_TYPE: String,
-                                      TX_DATE: Option[LocalDate],
+                   TX_DATE: Option[LocalDate],
                    //                   op_type: String,
                    //                   AUDIT_DATE_TIME: String,
                    //                   TX_ACCOUNT: String,
@@ -287,6 +287,8 @@ sealed trait DetailType extends EnumEntry
 object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
   case object TAX extends DetailType
 
+  case object DISCOUNT extends DetailType
+
   override def values: IndexedSeq[DetailType] = findValues
 }
 
@@ -323,6 +325,7 @@ sealed trait AccountsReceivablePaidState extends EnumEntry
 
 object AccountsReceivablePaidState extends Enum[AccountsReceivablePaidState] with CirceEnum[AccountsReceivablePaidState] {
   case object NEEDS_TO_BE extends AccountsReceivablePaidState
+
   case object HAS_BEEN extends AccountsReceivablePaidState
 
   override def values: IndexedSeq[AccountsReceivablePaidState] = findValues
@@ -335,6 +338,7 @@ object AuditRecords {
 
   import cats.implicits._
   import io.circe.generic.auto._
+
   val auditRecordsWithTransactionsDecoder: Decoder[AuditRecords] = {
     (c: HCursor) =>
       for {
@@ -343,6 +347,16 @@ object AuditRecords {
         onlyTransactions = logs.filter { js => (js \\ "TRANSACTION").nonEmpty }
         auditRecords <- onlyTransactions.map(_.as[AuditRecord]).sequence
       } yield AuditRecords(auditRecords, pageInfo)
+  }
+
+  implicit val localDateDecoder: Decoder[LocalDate] = (c: HCursor) => {
+    c.as[LocalDate](Decoder.decodeLocalDate) match {
+      case r: Right[_, _] => r
+      case Left(_) =>
+        c.as[String].map { str =>
+          LocalDateTime.parse(str, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")).toLocalDate
+        }
+    }
   }
 
   implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]

@@ -4,7 +4,7 @@ import cats.effect.IO
 import cats.implicits.catsSyntaxOptionId
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo}
-import com.jcube.quickbooks.model.online.Invoice
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceResponse}
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.services.InvoiceServiceSpec.invoiceJson
 import io.circe.generic.auto._
@@ -15,22 +15,22 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
   lazy val pathSegment: String = config.invoiceUrl.pathSegments.toString
 
   "InvoiceService" should "create an invoice" in {
-    val response = invoiceJson.as[Invoice].map(_.copy(Id = InvoiceId("someInvoiceId").some )).value
+    val response = invoiceJson.as[InvoiceResponse].map(ir => ir.copy(ir.Invoice.copy(Id = InvoiceId("someInvoiceId").some ))).value
 
     wireMockServer.stubFor(
       WireMock.post(urlPathEqualTo(pathSegment))
         .willReturn(okJson(response.asJson.noSpaces)))
 
-    val invoice = invoiceJson.as[Invoice].value
+    val invoice = invoiceJson.as[InvoiceResponse].value
 
-    InvoiceService[IO](config).create(invoice).asserting(_.value should not be empty)
+    InvoiceService[IO](config).create(invoice.Invoice).asserting(_.value should not be empty)
   }
 }
 
 object InvoiceServiceSpec {
   val invoiceJson =
     json"""
-      {
+{      "Invoice":{
   "DocNumber" : "INV-KREID-TEST1",
   "LinkedTxn" : [
   ],
@@ -136,6 +136,8 @@ object InvoiceServiceSpec {
     "value" : "1046",
     "name" : "Trevor Lambert Test"
   }
+},
+"time": "2024-09-12T13:34:37.495-07:00"
 }
         """
 }

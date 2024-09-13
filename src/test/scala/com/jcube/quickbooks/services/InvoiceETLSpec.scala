@@ -1,6 +1,7 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.IO
+import com.jcube.quickbooks.InvoiceCsvLogger
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.Config.BatchSize
 import com.jcube.quickbooks.model.audit.{AuditRequest, PageInfo}
@@ -27,9 +28,8 @@ class InvoiceETLSpec extends AsyncUnitSpec {
       mock[ItemService[IO]],
       mock[AccountService[IO]],
       mock[InvoiceService[IO]],
-      mock[PaymentService[IO]],
       mock[AuditRecordService[IO]],
-      mock[UnappliedPaymentsProvider[IO]]) {
+      mock[InvoiceCsvLogger[IO]]) {
 
       override protected def run(offset: AuditRequest.AuditRequestOffset): IO[PageInfo] = {
         val oldCount = unprocessedAuditRecords.get()
