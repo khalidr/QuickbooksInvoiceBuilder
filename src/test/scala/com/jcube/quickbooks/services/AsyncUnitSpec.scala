@@ -5,15 +5,16 @@ import com.github.tomakehurst.wiremock.WireMockServer
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration._
 import com.jcube.quickbooks.model.Config
-import com.typesafe.config.{ConfigFactory, ConfigValueFactory}
+import com.typesafe.config.ConfigFactory
 import org.mockito.IdiomaticMockito
+import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.flatspec.AsyncFlatSpecLike
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.{AsyncTestSuite, BeforeAndAfterAll, EitherValues}
+import org.scalatest.{AsyncTestSuite, BeforeAndAfterAll, BeforeAndAfterEach, EitherValues}
 
 trait AsyncUnitSpec extends AsyncFlatSpecLike with AsyncIOSpec with EitherValues with Matchers with IdiomaticMockito
 
-trait WireMockSupport extends BeforeAndAfterAll with EitherValues {
+trait WireMockSupport extends BeforeAndAfterAll with EitherValues with ScalaFutures with BeforeAndAfterEach {
   this: AsyncTestSuite =>
 
   lazy val wireMockServer = new WireMockServer(wireMockConfig().dynamicPort())
@@ -57,10 +58,15 @@ trait WireMockSupport extends BeforeAndAfterAll with EitherValues {
     wireMockServer.stop()
   }
 
-  /*  override def withFixture(test: NoArgAsyncTest): FutureOutcome = {
-      wireMockServer.resetAll()
-      this.withFixture(test)
-    }*/
+  override protected def beforeEach(): Unit = {
+    wireMockServer.resetAll()
+    super.beforeEach()
+  }
+
+  override protected def afterEach(): Unit = {
+    wireMockServer.resetAll()
+    super.afterEach()
+  }
 }
 
 

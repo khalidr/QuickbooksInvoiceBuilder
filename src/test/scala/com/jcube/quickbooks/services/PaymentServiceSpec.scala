@@ -3,17 +3,14 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo}
-import com.jcube.quickbooks.model.online
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
 import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
-import com.jcube.quickbooks.model.online.{CustomerRef, LinkedTxn, PaymentLine, PaymentQueryKey, PaymentResponse, SlimPayment, TxnType}
+import com.jcube.quickbooks.model.online.{CustomerRef, PaymentQueryKey}
 import com.jcube.quickbooks.services.PaymentServiceSpec.{captureMultipleErrors, paymentResponseStr}
 import io.circe.generic.auto._
-import io.circe.{jawn, parser}
 import io.circe.syntax.EncoderOps
 import sttp.model.{HeaderNames, MediaType, Uri}
-import enumeratum._
 
 import java.time.LocalDate
 import scala.language.postfixOps
@@ -24,24 +21,22 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
   lazy private val pathSegment = paymentUrl.pathSegments.toString
 
   "PaymentService" should "associate payments with invoices" in {
-    //    val getPathSegment = paymentUrl.addPath("38674").pathSegments.toString
-    //
-    //    wireMockServer.stubFor(
-    //      WireMock.get(urlPathEqualTo(getPathSegment))
-    //        .willReturn(okJson(paymentResponseStr)
-    //          .withHeader(HeaderNames.ContentType, MediaType.ApplicationJson.toString())))
-    //
-    //    wireMockServer.stubFor(
-    //      WireMock.post(urlPathEqualTo(pathSegment))
-    //        .willReturn(
-    //          okJson("{}")
-    //            .withHeader(HeaderNames.ContentType, MediaType.ApplicationJson.toString())))
+        val getPathSegment = paymentUrl.addPath("38674").pathSegments.toString
 
-    val cfg = config.copy(paymentUrl = Uri.parse("https://qbonline.api.intuit.com/v3/company/0000000000000000/payment").value)
+        wireMockServer.stubFor(
+          WireMock.get(urlPathEqualTo(getPathSegment))
+            .willReturn(okJson(paymentResponseStr)
+              .withHeader(HeaderNames.ContentType, MediaType.ApplicationJson.toString())))
 
-    val paymentService = PaymentService[IO](cfg)
+        wireMockServer.stubFor(
+          WireMock.post(urlPathEqualTo(pathSegment))
+            .willReturn(
+              okJson("{}")
+                .withHeader(HeaderNames.ContentType, MediaType.ApplicationJson.toString())))
 
-    val paymentId = PaymentId("147")
+    val paymentService = PaymentService[IO](config)
+
+    val paymentId = PaymentId("38674")
     val updateResult = for {
       paymentResp <- paymentService.get(paymentId)
       linkedPayment <- paymentResp.Payment.withLinkedInvoice[IO](InvoiceId("148"))

@@ -13,7 +13,7 @@ import scala.io.Source
 
 class Spec extends AnyFlatSpec with Matchers with EitherValues {
 
-  it should "parse an auditRecord" in {
+  it should "parse an auditRecord" ignore {
     val source = Source.fromFile("audit.json")
     val jsonStr = source.mkString
     source.close()

@@ -13,12 +13,12 @@ import scala.concurrent.Future
 
 class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
   lazy private val itemBaseUri = config.itemUri
-  lazy private val itemId: ItemId = ItemId("320")
-  lazy private val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
-  lazy private val pathSegment = itemUrl.pathSegments.toString
+
 
   "ItemService" should "successfully get an Item" in {
-
+    val itemId: ItemId = ItemId("320")
+    val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
+    val pathSegment = itemUrl.pathSegments.toString
     wireMockServer.stubFor(
       WireMock.get(urlPathEqualTo(pathSegment))
         .willReturn(okJson(singleItemJson)))
@@ -29,6 +29,10 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
   }
 
   it should "return an IntuitResponseError when there is a json error response" in {
+    val itemId: ItemId = ItemId("321")
+    val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
+    val pathSegment = itemUrl.pathSegments.toString
+
     val badResponse =
       """
         |{
@@ -56,12 +60,16 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
             .withHeader(HeaderNames.ContentType, MediaType.ApplicationJson.toString())))
 
     ItemService[IO](config).get(itemId).assertThrowsError[IntuitResponseError] { err =>
-
       err.getMessage should not be empty
     }
+
   }
 
   it should "return an IntuitResponseError when there is an XML error response" in {
+    val itemId: ItemId = ItemId("322")
+    val itemUrl: Uri = itemBaseUri.addPath(itemId.value)
+    val pathSegment = itemUrl.pathSegments.toString
+
     val badXmlResponse =
       """
         |<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -82,6 +90,8 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
             .withBody(badXmlResponse)
             .withStatus(StatusCode.Unauthorized.code)
             .withHeader(HeaderNames.ContentType, MediaType.ApplicationXml.toString())))
+
+    val stubs = wireMockServer.getStubMappings
 
     ItemService[IO](config).get(itemId).assertThrowsError[IntuitResponseError] { case IntuitResponseError(url, status, errors, _, requestBody, _) =>
       url shouldBe itemUrl
@@ -113,7 +123,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
   }
 
 
-  trait Context {
+  /*trait Context {
     def setup() = {
       val itemId: ItemId = ItemId("320")
       wireMockServer.stubFor(
@@ -121,6 +131,6 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
           .willReturn(okJson(singleItemJson))
       )
     }
-  }
+  }*/
 }
 
