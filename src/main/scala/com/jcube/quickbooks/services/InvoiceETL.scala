@@ -10,7 +10,7 @@ import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecord, AuditRecords, PageInfo}
 import com.jcube.quickbooks.model.online.Invoice
-import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
+import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.{Config, IntuitResponseError}
 import io.circe.generic.auto.exportEncoder
 import io.circe.jawn.decode
@@ -111,7 +111,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
     def loop(offset: AuditRequestOffset, pageInfo: Option[PageInfo]): F[Option[PageInfo]] = {
       //loop if its the first time or there is still more to fetch
-      logger.error("PageInfo: " + pageInfo.toString) >> {
+      logger.info("PageInfo: " + pageInfo.toString) >> {
         pageInfo match {
           case None =>
             run(offset).flatMap {
