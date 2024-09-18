@@ -13,6 +13,8 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 //see https://developer.intuit.com/app/developer/qbo/docs/workflows/create-an-invoice
 trait InvoiceService[F[_]] {
   def create(invoice: Invoice): F[InvoiceId]
+
+  def get(invoiceId: InvoiceId): F[InvoiceResponse]
 }
 
 object InvoiceService {
@@ -27,10 +29,12 @@ object InvoiceService {
         val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.prependedAll("R:")))
 
         logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).noSpaces) >>
-          post[Invoice, InvoiceResponse](withUpdatedDocNumber, cfg.invoiceUrl).flatMap {
+          post[Invoice, InvoiceResponse](withUpdatedDocNumber, cfg.invoiceUrl)(Invoice.encoder, InvoiceResponse.decoder).flatMap {
             _.Invoice.Id.map(_.pure).getOrElse(GeneralError(s"Invoice Id was empty. $invoice").raiseError)
           }
       }
+
+      override def get(invoiceId: InvoiceId): F[InvoiceResponse] = get(cfg.invoiceUrl.addPath(invoiceId.value))
     }
 }
 

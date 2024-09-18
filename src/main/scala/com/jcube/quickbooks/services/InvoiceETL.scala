@@ -101,7 +101,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
     resultF.recoverWith {
       case err =>
-        logger.warn(err)(s"Load failed for AuditRecord with doc_num ${invoice.DocNumber}") >>
+        logger.warn(err)(s"Load failed for AuditRecord with audit id ${auditId.value}") >>
           csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage) >>
           ().pure
     }

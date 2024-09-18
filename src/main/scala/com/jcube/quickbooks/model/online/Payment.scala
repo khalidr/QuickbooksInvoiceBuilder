@@ -3,12 +3,13 @@ package com.jcube.quickbooks.model.online
 import cats.MonadThrow
 import cats.implicits.toFunctorOps
 import cats.syntax.option._
-import com.jcube.quickbooks.model.GeneralError
+import com.jcube.quickbooks.model.{GeneralError, safeEnumCirceDecoder}
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
 import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
 import com.jcube.quickbooks.model.online.PaymentQueryResponse.QueryResponse
 import enumeratum.{CirceEnum, Enum, EnumEntry}
+import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
@@ -52,6 +53,11 @@ object Payment {
 
 case class AccountRef(value: Option[String])
 
+object AccountRef {
+  implicit val encoder: Encoder[AccountRef] = deriveEncoder
+  implicit val decoder: Decoder[AccountRef] = deriveDecoder
+}
+
 //case class MetaData(CreateTime: Option[String], LastUpdatedTime: Option[String])
 
 //case class CurrencyRef(value: Option[String], name: Option[String])
@@ -65,6 +71,9 @@ object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
 
   case object Invoice extends TxnType
   case object Payment extends TxnType
+  case class Other(value: String) extends TxnType
+
+  override implicit val circeDecoder: Decoder[TxnType] = safeEnumCirceDecoder(TxnType, Other.apply)
 
   override def values: IndexedSeq[TxnType] = findValues
 }

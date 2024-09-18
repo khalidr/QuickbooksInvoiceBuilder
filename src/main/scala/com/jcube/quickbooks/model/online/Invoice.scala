@@ -1,14 +1,17 @@
 package com.jcube.quickbooks.model.online
 
 
-import cats.implicits.catsSyntaxOptionId
+import cats.implicits.{catsSyntaxEitherId, catsSyntaxOptionId}
+import com.jcube.quickbooks.model.online.DetailType.Other
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
+import com.jcube.quickbooks.model.safeEnumCirceDecoder
 import enumeratum._
+import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
+import io.circe.syntax.EncoderOps
 import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
 import java.time.{LocalDate, ZonedDateTime}
-
 
 case class Invoice(
                     //                    allowIPNPayment: Boolean,
@@ -56,15 +59,65 @@ case class CurrencyRef(
                       )
 
 
-case class Line(
-                 //id: Option[String],
-                 LineNum: Option[Int],
-                 Description: Option[String],
-                 Amount: Double,
-                 DetailType: DetailType,
-                 SalesItemLineDetail: SalesItemLineDetail,
-                 //subTotalLineDetail: Option[SubTotalLineDetail]
-               )
+sealed trait Line {
+  def DetailType: DetailType
+}
+
+
+object Line {
+  implicit val decoder: Decoder[Line] = Decoder.instance { cursor =>
+    cursor.downField("DetailType").as[DetailType].flatMap {
+      case DetailType.SalesItemLineDetail => cursor.as[SalesItemLine]
+      case DetailType.DiscountLineDetail => cursor.as[DiscountLine]
+      case other: Other => new Line {
+        override def DetailType: DetailType = other
+      }.asRight
+    }
+  }
+
+  implicit val circeEncoder: Encoder[Line] = Encoder.instance {
+    case s: SalesItemLine => s.asJson
+    case d: DiscountLine => d.asJson
+    case _ => Json.Null
+  }
+}
+
+case class SalesItemLine(
+                          //id: Option[String],
+                          LineNum: Option[Int],
+                          Description: Option[String],
+                          Amount: Double,
+                          DetailType: DetailType,
+                          SalesItemLineDetail: SalesItemLineDetail,
+
+                          //subTotalLineDetail: Option[SubTotalLineDetail]
+                        ) extends Line
+
+object SalesItemLine {
+  implicit val encoder: Encoder[SalesItemLine] = deriveEncoder
+  implicit val decoder: Decoder[SalesItemLine] = deriveDecoder
+}
+
+case class DiscountLine(
+                         Amount: Double,
+                         DetailType: DetailType,
+                         DiscountLineDetail: DiscountLineDetail
+                       ) extends Line
+
+object DiscountLine {
+  def forAmount(amount: Double): DiscountLine =
+    DiscountLine(amount, DetailType.DiscountLineDetail, DiscountLineDetail(DiscountAccountRef = AccountRef(value = "57".some)))
+
+  implicit val encoder: Encoder[DiscountLine] = deriveEncoder
+  implicit val decoder: Decoder[DiscountLine] = deriveDecoder
+}
+
+case class DiscountLineDetail(DiscountAccountRef: AccountRef)
+
+object DiscountLineDetail {
+  implicit val encoder: Encoder[DiscountLineDetail] = deriveEncoder
+  implicit val decoder: Decoder[DiscountLineDetail] = deriveDecoder
+}
 
 case class SalesItemLineDetail(
                                 ItemRef: Option[ItemRef],
@@ -73,17 +126,33 @@ case class SalesItemLineDetail(
                                 ItemAccountRef: Option[ItemAccountRef],
                                 //                                TaxCodeRef: Option[TaxCodeRef],
                                 //                                TaxClassificationRef: Option[TaxClassificationRef]
+                                DiscountAmt: Option[Double]
                               )
+
+object SalesItemLineDetail {
+  implicit val encoder: Encoder[SalesItemLineDetail] = deriveEncoder
+  implicit val decoder: Decoder[SalesItemLineDetail] = deriveDecoder
+}
 
 case class ItemRef(
                     value: String,
                     name: String
                   )
 
+object ItemRef {
+  implicit val encoder: Encoder[ItemRef] = deriveEncoder
+  implicit val decoder: Decoder[ItemRef] = deriveDecoder
+}
+
 case class ItemAccountRef(
                            value: String,
                            name: String
                          )
+
+object ItemAccountRef {
+  implicit val encoder: Encoder[ItemAccountRef] = deriveEncoder
+  implicit val decoder: Decoder[ItemAccountRef] = deriveDecoder
+}
 
 case class TaxCodeRef(value: String)
 
@@ -97,12 +166,22 @@ case class TxnTaxDetail(
                          TaxLine: List[TaxLine]
                        )
 
+object TxnTaxDetail {
+  implicit val encoder: Encoder[TxnTaxDetail] = deriveEncoder
+  implicit val decoder: Decoder[TxnTaxDetail] = deriveDecoder
+}
+
 case class TxnTaxCodeRef(value: String)
 
 case class TaxLine(
                     TaxLineDetail: TaxLineDetail,
                     DetailType: String = "TaxLineDetail"
                   )
+
+object TaxLine {
+  implicit val encoder: Encoder[TaxLine] = deriveEncoder
+  implicit val decoder: Decoder[TaxLine] = deriveDecoder
+}
 
 case class TaxLineDetail(
                           TaxRateRef: TaxRateRef,
@@ -112,7 +191,19 @@ case class TaxLineDetail(
                           //                          Amount: Option[Double]
                         )
 
+object TaxLineDetail {
+
+  implicit val encoder: Encoder[TaxLineDetail] = deriveEncoder
+  implicit val decoder: Decoder[TaxLineDetail] = deriveDecoder
+}
+
 case class TaxRateRef(value: String)
+
+object TaxRateRef {
+
+  implicit val encoder: Encoder[TaxRateRef] = deriveEncoder
+  implicit val decoder: Decoder[TaxRateRef] = deriveDecoder
+}
 
 case class CustomerMemo(value: String)
 
@@ -123,6 +214,12 @@ case class SalesTermRef(
 
 case class BillEmail(Address: String)
 
+object BillEmail {
+
+  implicit val encoder: Encoder[BillEmail] = deriveEncoder
+  implicit val decoder: Decoder[BillEmail] = deriveDecoder
+}
+
 case class TaxExemptionRef()
 
 /*enum DetailType {
@@ -130,12 +227,18 @@ case class TaxExemptionRef()
 }*/
 
 
-sealed trait DetailType extends EnumEntry
+sealed abstract class DetailType(override val entryName: String) extends EnumEntry
 
 object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
-  case object SalesItemLineDetail extends DetailType
+  case object SalesItemLineDetail extends DetailType("SalesItemLineDetail")
+
+  case object DiscountLineDetail extends DetailType("DiscountLineDetail")
+
+  case class Other(value: String) extends DetailType(value)
 
   override def values: IndexedSeq[DetailType] = findValues
+
+  override implicit val circeDecoder: Decoder[DetailType] = safeEnumCirceDecoder(DetailType, Other.apply)
 }
 
 object Invoice {
@@ -158,6 +261,9 @@ object Invoice {
     TxnDate = txnDate
   )
 
+  implicit val encoder: Encoder[Invoice] = deriveEncoder
+  implicit val decoder: Decoder[Invoice] = deriveDecoder
+
   @newtype case class InvoiceId(value: String)
 
   object InvoiceId {
@@ -175,3 +281,9 @@ object Invoice {
 }
 
 case class InvoiceResponse(Invoice: Invoice, time: ZonedDateTime)
+
+object InvoiceResponse {
+  implicit val encoder: Encoder[InvoiceResponse] = deriveEncoder
+  implicit val decoder: Decoder[InvoiceResponse] = deriveDecoder
+
+}

@@ -8,7 +8,7 @@ import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line}
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.ItemResponse.ItemId
-import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, Invoice, ItemAccountRef, ItemRef, ItemResponse, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountResponse, EmptyId, MappingError}
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 
@@ -23,16 +23,16 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
     val productAuditLines = transaction.toList.flatMap(_.lines.filter(_.`type`.contains(PRODUCT)))
 
     // todo potential optimization using parallel threads
-    val invoiceItemLinesF = productAuditLines.map(buildInvoiceLine).sequence
+    val invoiceItemLinesF = productAuditLines.map(buildSalesItemLine).sequence
 
     for {
       invoiceLines <- invoiceItemLinesF
       transaction <- transaction.map(_.pure).getOrElse(MappingError(s"No transactions for auditRecord ${auditRecord.what.id}").raiseError)
-      taxLines <- taxAuditLines.map(buildInvoiceLineFromTax(_, transaction.id)).sequence
+      taxLines <- taxAuditLines.map(buildTaxLine(_, transaction.id)).sequence
     } yield
       Invoice.create(
         docNumber = DocNumber(transaction.referenceNumber),
-        line = invoiceLines,
+        line = invoiceLines.flatten,
         customerRef =
           CustomerRef(
             name = entity.TX_NAME,
@@ -47,19 +47,21 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       )
   }
 
-  private[mappers] def buildInvoiceLine(auditLine: Line): F[InvoiceLine] = for {
+  private[mappers] def buildSalesItemLine(auditLine: Line): F[Option[InvoiceLine]] = for {
     account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id).raiseError)
-    item <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
+    maybeItem <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
   } yield
-    InvoiceLine(
-      DetailType = DetailType.SalesItemLineDetail,
-      Amount = auditLine.userEnteredHomeAmount,
-      LineNum = auditLine.lineOrder.some,
-      SalesItemLineDetail = buildSalesLineDetail(auditLine, account, item),
-      Description = auditLine.description
-    )
+    buildSalesLineDetail(auditLine, account, maybeItem).map { lineDetail =>
+      SalesItemLine(
+        DetailType = DetailType.SalesItemLineDetail,
+        Amount = auditLine.userEnteredHomeAmount,
+        LineNum = auditLine.lineOrder.some,
+        SalesItemLineDetail = lineDetail,
+        Description = auditLine.description
+      )
+    }
 
-  private[mappers] def buildInvoiceLineFromTax(auditLine: Line, transactionId: String): F[TaxLine] =
+  private[mappers] def buildTaxLine(auditLine: Line, transactionId: String): F[TaxLine] =
     auditLine.taxRateId.map { rateId =>
       TaxLine(
         TaxLineDetail = TaxLineDetail(
@@ -68,18 +70,23 @@ class AuditToInvoiceMapper[F[_] : MonadThrow](accountService: AccountService[F],
       ).pure
     }.getOrElse(EmptyId("taxRateId", transactionId.some).raiseError)
 
-  private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountResponse, itemRecord: ItemResponse): SalesItemLineDetail = {
-    SalesItemLineDetail(
-      ItemRef = ItemRef(
-        name = itemRecord.Item.FullyQualifiedName,
-        value = itemRecord.Item.Id
-      ).some,
-      UnitPrice = line.quantity.map(line.userEnteredAmount / _),
-      Qty = line.quantity,
-      ItemAccountRef = ItemAccountRef(
-        name = accountRecord.Account.Id,
-        value = accountRecord.Account.FullyQualifiedName
+  private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountResponse, itemRecord: ItemResponse): Option[SalesItemLineDetail] = {
+    if (itemRecord.Item.Active.contains(true)) {
+      SalesItemLineDetail(
+        ItemRef = ItemRef(
+          name = itemRecord.Item.FullyQualifiedName,
+          value = itemRecord.Item.Id
+        ).some,
+        UnitPrice = line.quantity.map(line.userEnteredAmount / _),
+        Qty = line.quantity,
+        ItemAccountRef = ItemAccountRef(
+          name = accountRecord.Account.Id,
+          value = accountRecord.Account.FullyQualifiedName
+        ).some,
+        DiscountAmt = None
       ).some
-    )
+    }
+    else
+      None
   }
 }

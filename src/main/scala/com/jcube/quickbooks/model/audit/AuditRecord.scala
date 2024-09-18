@@ -5,6 +5,7 @@ import com.jcube.quickbooks.model.audit.AuditRequest.EventType
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.CustomerRef
+import com.jcube.quickbooks.model.safeEnumCirceDecoder
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
@@ -113,7 +114,7 @@ case class Line(
                  description: Option[String],
                  taxRateId: Option[Int],
                  customerId: CustomerId,
-                 accountReceivablePaidState: Option[AccountsReceivablePaidState]
+                 accountReceivablePaidState: Option[String]
                )
 
 object Line {
@@ -132,7 +133,7 @@ case class Transaction(
                         //                        tagIds: List[String],
                         //                        shippingInfo: Map[String, String],
                         //                        externalTransactionReferences: List[ExternalTransactionReference],
-                        `type`: TransactionType,
+                        `type`: String,
                         //                        isModifiedInClosedPeriod: Boolean,
                         //                        balance: Double,
                         //                        purchaseOrderInfo: Map[String, String],
@@ -278,7 +279,9 @@ sealed trait TransactionLineType extends EnumEntry
 
 object TransactionLineType extends Enum[TransactionLineType] with CirceEnum[TransactionLineType] {
   case object PRODUCT extends TransactionLineType
+  case class Other(value: String) extends TransactionLineType
 
+  override implicit val circeDecoder: Decoder[TransactionLineType] = safeEnumCirceDecoder(TransactionLineType, Other.apply)
   val values: IndexedSeq[TransactionLineType] = findValues
 }
 
@@ -286,50 +289,52 @@ sealed trait DetailType extends EnumEntry
 
 object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
   case object TAX extends DetailType
-
   case object DISCOUNT extends DetailType
+  case class Other(value: String) extends DetailType
+
+  override implicit val circeDecoder: Decoder[DetailType] = safeEnumCirceDecoder(DetailType, Other.apply)
 
   override def values: IndexedSeq[DetailType] = findValues
 }
 
-sealed trait RateType extends EnumEntry
+//sealed trait RateType extends EnumEntry
+//
+//object RateType extends Enum[RateType] with CirceEnum[RateType] {
+//  case object PERCENTAGE extends RateType
+//
+//  case object ABSOLUTE extends RateType
+//
+//  override def values: IndexedSeq[RateType] = findValues
+//}
 
-object RateType extends Enum[RateType] with CirceEnum[RateType] {
-  case object PERCENTAGE extends RateType
+//sealed trait ItemRateType extends EnumEntry
+//
+//object ItemRateType extends Enum[ItemRateType] with CirceEnum[ItemRateType] {
+//  case object PER_QTY_RATE extends ItemRateType
+//
+//  override def values: IndexedSeq[ItemRateType] = findValues
+//}
 
-  case object ABSOLUTE extends RateType
+//sealed trait TransactionType extends EnumEntry
+//
+//object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionType] {
+//
+//  case object INVOICE extends TransactionType
+//
+//  case object RECEIVED_PAYMENT extends TransactionType
+//
+//  override def values: IndexedSeq[TransactionType] = findValues
+//}
 
-  override def values: IndexedSeq[RateType] = findValues
-}
-
-sealed trait ItemRateType extends EnumEntry
-
-object ItemRateType extends Enum[ItemRateType] with CirceEnum[ItemRateType] {
-  case object PER_QTY_RATE extends ItemRateType
-
-  override def values: IndexedSeq[ItemRateType] = findValues
-}
-
-sealed trait TransactionType extends EnumEntry
-
-object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionType] {
-
-  case object INVOICE extends TransactionType
-
-  case object RECEIVED_PAYMENT extends TransactionType
-
-  override def values: IndexedSeq[TransactionType] = findValues
-}
-
-sealed trait AccountsReceivablePaidState extends EnumEntry
-
-object AccountsReceivablePaidState extends Enum[AccountsReceivablePaidState] with CirceEnum[AccountsReceivablePaidState] {
-  case object NEEDS_TO_BE extends AccountsReceivablePaidState
-
-  case object HAS_BEEN extends AccountsReceivablePaidState
-
-  override def values: IndexedSeq[AccountsReceivablePaidState] = findValues
-}
+//sealed trait AccountsReceivablePaidState extends EnumEntry
+//
+//object AccountsReceivablePaidState extends Enum[AccountsReceivablePaidState] with CirceEnum[AccountsReceivablePaidState] {
+//  case object NEEDS_TO_BE extends AccountsReceivablePaidState
+//
+//  case object HAS_BEEN extends AccountsReceivablePaidState
+//
+//  override def values: IndexedSeq[AccountsReceivablePaidState] = findValues
+//}
 
 
 object AuditRecords {

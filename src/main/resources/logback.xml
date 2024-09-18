@@ -24,6 +24,10 @@
             <fileNamePattern>logs/invoices-%d{yyyy-MM-dd}.csv</fileNamePattern>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
+        <triggeringPolicy class="ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy">
+            <!-- Specify the maximum size of the log file before it rolls -->
+            <maxFileSize>20MB</maxFileSize>
+        </triggeringPolicy>
         <encoder>
             <pattern>%msg%n</pattern>
         </encoder>
@@ -35,6 +39,10 @@
             <fileNamePattern>logs/payments-%d{yyyy-MM-dd}.csv</fileNamePattern>
             <maxHistory>30</maxHistory>
         </rollingPolicy>
+        <triggeringPolicy class="ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy">
+            <!-- Specify the maximum size of the log file before it rolls -->
+            <maxFileSize>20MB</maxFileSize>
+        </triggeringPolicy>
         <encoder>
             <pattern>%msg%n</pattern>
         </encoder>
