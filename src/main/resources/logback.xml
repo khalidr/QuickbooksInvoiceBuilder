@@ -51,10 +51,10 @@
     <logger name="io.netty" level="WARN"/>
     <logger name="com.jcube.quickbooks" level="DEBUG"/>
     <logger name="com.jcube.quickbooks.services.RestService" level="DEBUG"/>
-    <logger name="com.jcube.quickbooks.PaymentLinkerCsvLogger" level="DEBUG" additivity="false">
+    <logger name="com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="InvoiceAndPaymentsCSV" />
     </logger>
-    <logger name="com.jcube.quickbooks.InvoiceCsvLogger" level="DEBUG" additivity="false">
+    <logger name="com.jcube.quickbooks.reporting.InvoiceCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="InvoiceIdsCSV" />
     </logger>
 

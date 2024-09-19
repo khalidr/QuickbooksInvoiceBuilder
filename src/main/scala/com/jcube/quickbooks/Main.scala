@@ -6,6 +6,7 @@ import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.InvoiceIdWithAuditId
+import com.jcube.quickbooks.reporting.InvoiceCsvLogger
 import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
 
@@ -48,6 +49,22 @@ object FromFileMain extends IOApp.Simple {
         auditService,
         csvLogger
       ).run()
+    } yield ()
+}
+
+object FromInvoiceCsv extends IOApp.Simple {
+
+  private val path = Paths.get("logs/invoices.csv")
+
+  override def run: IO[Unit] =
+    for {
+      config <- Config.load().liftTo[IO]
+      accountSvc = AccountService[IO](config)
+      itemSvc = ItemService[IO](config)
+      invoiceSvc = InvoiceService[IO](config)
+      csvLogger = InvoiceCsvLogger.create[IO]()
+      auditService = AuditRecordService[IO](config, csvLogger)
+      _ <- InvoiceETL.forInvoiceCsvFile(path, config, itemSvc, accountSvc, invoiceSvc, auditService, csvLogger).run()
     } yield ()
 }
 

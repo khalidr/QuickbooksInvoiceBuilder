@@ -1,10 +1,10 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.IO
-import com.jcube.quickbooks.InvoiceCsvLogger
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.Config.BatchSize
 import com.jcube.quickbooks.model.audit.{AuditRequest, PageInfo}
+import com.jcube.quickbooks.reporting.InvoiceCsvLogger
 import org.scalatest.Assertion
 
 import java.util.concurrent.atomic.AtomicInteger

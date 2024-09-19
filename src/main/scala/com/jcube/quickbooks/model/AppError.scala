@@ -29,6 +29,8 @@ case class RestClientError(url: Uri, msg: String, cause: Option[Throwable]) exte
 
 case class LoadError(msg: String) extends AppError(Some(msg), none)
 
+case class CsvParseError(msg: String) extends AppError(Some(msg), None)
+
 case class IntuitResponseError(url: Uri, status: StatusCode, errors: String, time: Option[ZonedDateTime], requestBody: Option[String], cause: Option[Throwable])
   extends AppError(s"url: $url status: $status ${time.map(t => s"time: $t").getOrElse("")} ${requestBody.map(b => s"request Body: $b").getOrElse("")} errors: $errors".some, cause)
 

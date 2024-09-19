@@ -3,7 +3,6 @@ package com.jcube.quickbooks.services
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxMonadError, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import cats.syntax.either._
-import com.jcube.quickbooks.InvoiceCsvLogger
 import com.jcube.quickbooks.mappers.AuditToInvoiceMapper
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
@@ -12,7 +11,7 @@ import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecord, AuditRecords, Pa
 import com.jcube.quickbooks.model.online.Invoice
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.{Config, IntuitResponseError}
-import io.circe.generic.auto.exportEncoder
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, ParseInvoiceCsv}
 import io.circe.jawn.decode
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
@@ -84,8 +83,8 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] =
     invoices.traverse {
-      mockLoad
-      //loadInvoice
+      //mockLoad
+      loadInvoice
     }.void
 
   private def mockLoad(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {
@@ -177,10 +176,27 @@ private class AuditRecordsFileInterpreter[F[_] : Async](path: Path,
     })
     value.liftTo[F]
       .map(AuditRecords.toAuditIds)
-      .flatMap(auditRecordService.getDeletedRecords(_, ZonedDateTime.now()))
+      .flatMap(auditRecordService.getDeletedRecords(_, config.dateRange.upperBound))
   }
 
   override def run(): F[Unit] = super.run(AuditRequestOffset.Zero).void
+}
+
+private class InvoiceCsvFileInterpreter[F[_] : Async](path: Path,
+                                                      config: Config,
+                                                      itemService: ItemService[F],
+                                                      accountService: AccountService[F],
+                                                      invoiceService: InvoiceService[F],
+                                                      auditRecordService: AuditRecordService[F],
+                                                      csvLogger: InvoiceCsvLogger[F])
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, csvLogger) {
+  override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
+    for {
+      lines <- ParseInvoiceCsv(path)
+      failedAuditIds = lines.filter(_.success == false).map(_.auditId)
+      deletedRecords <- auditRecordService.getDeletedRecords(AuditIds.forIds(failedAuditIds), config.dateRange.upperBound)
+    } yield deletedRecords
+  }
 }
 
 object InvoiceETL {
@@ -211,4 +227,14 @@ object InvoiceETL {
                                                csvLogger: InvoiceCsvLogger[F]
                                               ): InvoiceETL[F] =
     new AuditRecordsFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
+
+  def forInvoiceCsvFile[F[_] : Async](path: Path,
+                                      config: Config,
+                                      itemService: ItemService[F],
+                                      accountService: AccountService[F],
+                                      invoiceService: InvoiceService[F],
+                                      auditRecordService: AuditRecordService[F],
+                                      csvLogger: InvoiceCsvLogger[F]
+                                     ): InvoiceETL[F] =
+    new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
 }

@@ -63,15 +63,15 @@ sealed trait Line {
   def DetailType: DetailType
 }
 
+case class DefaultLine(DetailType: DetailType) extends Line
+
 
 object Line {
   implicit val decoder: Decoder[Line] = Decoder.instance { cursor =>
     cursor.downField("DetailType").as[DetailType].flatMap {
       case DetailType.SalesItemLineDetail => cursor.as[SalesItemLine]
       case DetailType.DiscountLineDetail => cursor.as[DiscountLine]
-      case other: Other => new Line {
-        override def DetailType: DetailType = other
-      }.asRight
+      case other: Other => DefaultLine(other).asRight
     }
   }
 

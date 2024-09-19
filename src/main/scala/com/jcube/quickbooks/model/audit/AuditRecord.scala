@@ -368,3 +368,7 @@ object AuditRecords {
 }
 
 case class AuditIds(pageInfo: Option[PageInfo], auditIds: List[AuditId])
+
+object AuditIds {
+  def forIds(ids: List[AuditId]): AuditIds = AuditIds(None, ids)
+}

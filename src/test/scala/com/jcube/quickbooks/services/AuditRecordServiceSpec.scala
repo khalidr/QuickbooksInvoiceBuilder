@@ -3,13 +3,13 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{containing, equalToJson, okJson, urlEqualTo}
-import com.jcube.quickbooks.InvoiceCsvLogger
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset.Zero
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.reporting.InvoiceCsvLogger
 import com.jcube.quickbooks.services.Resources.{deletedSingleAuditJson, singleAuditJson}
 import io.circe.syntax.EncoderOps
 import org.scalatest.OptionValues.convertOptionToValuable

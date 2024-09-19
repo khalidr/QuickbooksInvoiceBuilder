@@ -2,11 +2,11 @@ package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.PaymentLinkerCsvLogger
 import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.audit.What
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{InvoiceIdWithAuditId, Payment}
+import com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 

@@ -2,12 +2,12 @@ package com.jcube.quickbooks.services
 
 import cats.effect.Async
 import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
-import com.jcube.quickbooks.InvoiceCsvLogger
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import com.jcube.quickbooks.model.{Config, GeneralError}
+import com.jcube.quickbooks.reporting.InvoiceCsvLogger
 import io.circe.Encoder
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
