@@ -38,6 +38,8 @@ trait WireMockSupport extends BeforeAndAfterAll with EitherValues with ScalaFutu
          |    accountUrl = "$url/account"
          |    invoiceUrl = "$url/invoice"
          |    paymentUrl = "$url/payment"
+         |    batchUrl = "$url/batch"
+         |    queryUrl = "$url/query"
          |  }
          |}
          |

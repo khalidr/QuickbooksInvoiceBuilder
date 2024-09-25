@@ -15,24 +15,34 @@ import scala.util.Using
 
 
 object ParseInvoiceCsv {
-  case class InvoiceReportLine(customer: CustomerRef, auditId: AuditId, docNumber: DocNumber, invoiceId: Option[InvoiceId], success: Boolean, errorMsg: Option[String])
+  case class InvoiceReportLine(customer: CustomerRef, auditId: AuditId, docNumber: DocNumber, invoiceId: Option[InvoiceId], success: Boolean, retry: Boolean, errorMsg: Option[String])
 
   def apply[F[_] : MonadThrow](path: Path): F[List[InvoiceReportLine]] = {
 
+    def getParam(param: String, url: Uri): Either[CsvParseError, String] =
+      Either.fromOption(url.paramsMap.get(param), CsvParseError(s"param $param not found in url $url"))
+
     def reportLines = Using.resource(Source.fromFile(path.toFile)) { source =>
-      source.getLines().toList.traverse { line =>
-        val Array(customerUrlStr, auditUrlStr, docNumberStr, maybeInvoice, success, maybeError, _) = line.split(",")
+      source.getLines().drop(1).toList.traverse { line =>
+        val Array(customerUrlStr, auditUrlStr, docNumberStr, maybeInvoice, success, maybeRetryStr, maybeError, _) = line.split(",")
 
         for {
-          customerUrl <- Uri.parse(customerUrlStr).leftMap(CsvParseError)
-          customerId = CustomerRef.forId(customerUrl.pathSegments.toString)
-          auditUrl <- Uri.parse(auditUrlStr).leftMap(CsvParseError)
-          auditId = AuditId(auditUrl.pathSegments.toString)
-          docNumber = DocNumber(docNumberStr)
-          invoiceId = if (maybeInvoice.isBlank) None else Some(InvoiceId(maybeInvoice))
-          errorStr = if (maybeError.isBlank) None else maybeError.some
+          customerIdStr <-
+            Uri.parse(customerUrlStr)
+              .leftMap(CsvParseError)
+              .flatMap(getParam("nameId", _))
+          customerId = CustomerRef.forId(customerIdStr)
+          auditIdStr <-
+            Uri.parse(auditUrlStr)
+              .leftMap(CsvParseError)
+              .flatMap(getParam("txnId", _))
 
-        } yield InvoiceReportLine(customerId, auditId, docNumber, invoiceId, success.toBoolean, errorStr)
+          auditId = AuditId(auditIdStr)
+          docNumber = DocNumber(docNumberStr)
+          invoiceId <- if (maybeInvoice.isBlank) None.asRight else Uri.parse(maybeInvoice).leftMap(CsvParseError).map(uri => InvoiceId(uri.paramsMap("txnId")).some)
+          errorStr = if (maybeError.isBlank) None else maybeError.some
+          retry = if (maybeRetryStr.isBlank) false else maybeRetryStr.toBoolean
+        } yield InvoiceReportLine(customerId, auditId, docNumber, invoiceId, success.toBoolean, retry, errorStr)
 
       }
     }

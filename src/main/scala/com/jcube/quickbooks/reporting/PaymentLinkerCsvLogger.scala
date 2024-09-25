@@ -10,14 +10,10 @@ import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.nio.file.{Path, Paths}
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 class PaymentLinkerCsvLogger[F[_] : Async](logger: Logger[F]) extends CsvLogger {
 
   writeHeader(CsvFilePath, Header)
-
-  private def now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"))
 
   def log(customerId: Option[CustomerId], invoiceId: InvoiceId, auditId: AuditId, paymentIds: List[PaymentId]): F[Unit] =
     logger.debug(s"${customerId.map(_.value).getOrElse("")},${auditId.value},${invoiceId.value},${paymentIds.map(_.value).mkString(";")},true,,$now")
@@ -32,6 +28,6 @@ object PaymentLinkerCsvLogger {
     new PaymentLinkerCsvLogger[F](logger)
   }
 
-  val Header = "CustomerId,AuditId,InvoiceId,PaymentIds,success,errorMsg,timestamp\n"
+  val Header = "CustomerId,AuditId,InvoiceId,PaymentIds,success,errorMsg,timestamp"
   val CsvFilePath: Path = Paths.get("logs/payments.csv")
 }

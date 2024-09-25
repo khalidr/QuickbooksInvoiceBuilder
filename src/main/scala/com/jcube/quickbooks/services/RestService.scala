@@ -18,7 +18,7 @@ import retry.RetryPolicies.limitRetries
 import retry._
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
-import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, basicRequest}
+import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, SttpClientException, basicRequest}
 import sttp.model.{HeaderNames, MediaType, Uri}
 
 import java.net.ConnectException
@@ -27,7 +27,7 @@ import scala.concurrent.duration.DurationInt
 abstract class RestService[F[_] : Async] {
   protected def config: Config
 
-  private def retryPolicy: RetryPolicy[F] = limitRetries(5) |+| RetryPolicies.exponentialBackoff(100.millis)
+  private def retryPolicy: RetryPolicy[F] = limitRetries(10) |+| RetryPolicies.exponentialBackoff(500.second)
 
   private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
@@ -42,6 +42,7 @@ abstract class RestService[F[_] : Async] {
 
   private def isWorthRetrying(error: Throwable): F[Boolean] = error match {
     case i: IntuitResponseError if i.status.isServerError => true.pure
+    case _: SttpClientException => true.pure
     case _: ConnectException => true.pure
     case _ => false.pure
   }

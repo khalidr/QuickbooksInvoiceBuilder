@@ -2,14 +2,11 @@ package com.jcube.quickbooks.services
 
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlEqualTo, urlPathEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlPathEqualTo}
 import com.jcube.quickbooks.model.IntuitResponseError
-import com.jcube.quickbooks.model.online.ItemResponse.ItemId
+import com.jcube.quickbooks.model.online.Item.ItemId
 import com.jcube.quickbooks.services.Resources.singleItemJson
-import io.circe.generic.auto.exportDecoder
 import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
-
-import scala.concurrent.Future
 
 class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
   lazy private val itemBaseUri = config.itemUri
@@ -108,20 +105,6 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     itemService.get(ItemId("320")).asserting { r => r.Item.FullyQualifiedName should not be empty }
   }
-
-  it should "work agian" ignore {
-
-    val str =
-      """
-        |{"Item":{"Name":"Administration Fees","Active":true,"FullyQualifiedName":"Administration Fees","Taxable":false,"UnitPrice":0,"Type":"Service","IncomeAccountRef":{"value":"144","name":"4400 Other Production Services"},"PurchaseCost":0,"TrackQtyOnHand":false,"domain":"QBO","sparse":false,"Id":"320","SyncToken":"1","MetaData":{"CreateTime":"2018-02-24T15:29:17-08:00","LastUpdatedTime":"2023-01-03T17:02:35-08:00"}},"time":"2024-07-13T06:33:06.590-07:00"}
-        |""".stripMargin
-
-
-    import io.circe.syntax._
-
-    Future.successful(succeed)
-  }
-
 
   /*trait Context {
     def setup() = {

@@ -21,6 +21,8 @@ case class Config(realmId: RealmId,
                   accountUri: Uri,
                   invoiceUrl: Uri,
                   paymentUrl: Uri,
+                  batchItemUrl: Uri,
+                  queryUrl: Uri,
                   batchSize: BatchSize,
                   dateRange: DateRange)
 
@@ -52,9 +54,11 @@ object Config {
       invoiceUrl <- Uri.parse(typeSafeConfig.getString("app.online.invoiceUrl"))
       paymentUrl <- Uri.parse(typeSafeConfig.getString("app.online.paymentUrl"))
       baseUrl <- Uri.parse(typeSafeConfig.getString("app.online.baseUrl"))
+      batchUrl <- Uri.parse(typeSafeConfig.getString("app.online.batchUrl"))
+      queryUrl <- Uri.parse(typeSafeConfig.getString("app.online.queryUrl"))
       batchSize <- Either.catchNonFatal(typeSafeConfig.getInt("app.audit.batchSize")).leftMap(_.getMessage)
     } yield {
-      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, BatchSize(batchSize), range)
+      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, BatchSize(batchSize), range)
     }
 
     errorOr.leftMap(LoadError)

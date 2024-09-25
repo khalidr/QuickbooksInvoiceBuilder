@@ -21,7 +21,7 @@ for that customer
 6. Payments created by Nexudus will have a different format for Payment Number (DocNumber). Ex: 1428063782
 
 
-https://qbo.intuit.com/app/auditlog?selectedDate=custom&startDate=%222024-05-03T04%3A00%3A00.000Z%22&endDate=%222024-05-03T04%3A00%3A00.000Z%22&events=%5B%22all_transactions%22%5D
+https://qbo.intuit.com/app/auditlog?selectedDate=custom&startDate=%222024-05-03T04%3A00%3A00.000Z%22&endDate=%222024-05-04T04%3A00%3A00.000Z%22&events=%5B%22all_transactions%22%5D
 
 
 
@@ -65,4 +65,43 @@ partial payments of 225 made on
 9/12/2024
 - add the auditId url in report
 - skip all audit records between timeperiod, regardless of docnum length
+
+--------
+9/24
+1. There seems to be situations where I am restoring an invoice but there was one also created during the time period.
+example:
+
+this existed for invoice 2160: https://qbo.intuit.com/app/invoice?txnId=37017
+
+this is the one created for 2160: https://qbo.intuit.com/app/invoice?txnId=39033
+
+ A: the existing ones are nexodus invoices.  We will ignore them for now.
+
+2. Should I not prefix the docNumber with "R:"? Because QB would have returned an error saying that invoice 2160 already exists.
+NO
+
+3. I am seeing that a lot of invoices were created during that time.
+
+Here are some examples:
+    https://qbo.intuit.com/app/invoice?txnId=34031
+    https://qbo.intuit.com/app/invoice?txnId=34033
+    https://qbo.intuit.com/app/invoice?txnId=34034
+    https://qbo.intuit.com/app/invoice?txnId=37602
+
+ These dont have the typical long DocNumber but they seem to follow the pattern of having the product line item of type "Service Fee"
+
+ select count(*) from Invoice where MetaData.CreateTime >= '2024-05-03T04:00:00.000Z' and
+ MetaData.CreateTime <= '2024-05-04T16:00:00.000Z'
+
+ {
+  "QueryResponse": {
+   "totalCount": 2634
+  },
+  "time": "2024-09-24T19:29:39.659-07:00"
+ }
+
+
+Should I see if there is an existing invoice with that docNumber, and if it was created by nexodus then delete it (or mark as void ?)
+and recreate it?
+- identify it as nexodus because the service always seems to be "Service Fee"
 

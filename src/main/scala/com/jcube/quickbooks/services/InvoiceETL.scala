@@ -11,7 +11,7 @@ import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecord, AuditRecords, Pa
 import com.jcube.quickbooks.model.online.Invoice
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.{Config, IntuitResponseError}
-import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, ParseInvoiceCsv}
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, ParseInvoiceCsv, RestoredItemsCsvLogger}
 import io.circe.jawn.decode
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
@@ -53,7 +53,7 @@ private class DateRangeInterpreter[F[_] : Async](config: Config,
   private val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
   //todo should be best effort, so recover from failures
-  private val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService).map(_)
+  protected val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService, RestoredItemsCsvLogger.create[F]()).map(_)
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
@@ -193,7 +193,7 @@ private class InvoiceCsvFileInterpreter[F[_] : Async](path: Path,
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
     for {
       lines <- ParseInvoiceCsv(path)
-      failedAuditIds = lines.filter(_.success == false).map(_.auditId)
+      failedAuditIds = lines.filter(_.retry).map(_.auditId)
       deletedRecords <- auditRecordService.getDeletedRecords(AuditIds.forIds(failedAuditIds), config.dateRange.upperBound)
     } yield deletedRecords
   }

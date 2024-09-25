@@ -42,7 +42,7 @@ object PaymentService {
 //    }
 
     override def query(key: PaymentQueryKey): F[PaymentQueryResponse] = {
-      val queryUrl = cfg.baseUrl.addPath("query")
+      val queryUrl = cfg.queryUrl
         .withParams("query" -> s"select * from Payment Where CustomerRef='${key.customerRef.value}' and TxnDate = '${key.date.toString}' Order By TxnDate")
 
       get[PaymentQueryResponse](queryUrl)

@@ -4,6 +4,7 @@ package com.jcube.quickbooks.model.online
 import cats.implicits.{catsSyntaxEitherId, catsSyntaxOptionId}
 import com.jcube.quickbooks.model.online.DetailType.Other
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
+import com.jcube.quickbooks.model.online.InvoiceQueryResponse.QueryResponse
 import com.jcube.quickbooks.model.safeEnumCirceDecoder
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
@@ -21,7 +22,7 @@ case class Invoice(
                     //                    domain: String,
                     //                    sparse: Boolean,
                     //                    id: String,
-                    //                    syncToken: String,
+                                        SyncToken: Option[String],
                     //                    metaData: MetaData,
                     //                    customField: List[CustomField],
                     Id: Option[InvoiceId],
@@ -258,7 +259,8 @@ object Invoice {
     CustomerRef = customerRef,
     DueDate = dueDate,
     BillEmail = clientEmail,
-    TxnDate = txnDate
+    TxnDate = txnDate,
+    SyncToken = None
   )
 
   implicit val encoder: Encoder[Invoice] = deriveEncoder
@@ -272,7 +274,9 @@ object Invoice {
 
   }
 
-  @newtype case class DocNumber(value: String)
+  @newtype case class DocNumber(value: String) {
+    def withMarker(marker: String): DocNumber = DocNumber(value.prependedAll(marker))
+  }
 
   object DocNumber {
     implicit val decoder: Decoder[DocNumber] = (c: HCursor) => c.as[String].map(DocNumber.apply)
@@ -285,5 +289,18 @@ case class InvoiceResponse(Invoice: Invoice, time: ZonedDateTime)
 object InvoiceResponse {
   implicit val encoder: Encoder[InvoiceResponse] = deriveEncoder
   implicit val decoder: Decoder[InvoiceResponse] = deriveDecoder
+
+}
+
+case class InvoiceQueryResponse(QueryResponse: QueryResponse)
+
+object InvoiceQueryResponse {
+  case class QueryResponse(Invoice:List[Invoice])
+
+  implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
+  implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder
+
+  implicit val decoder: Decoder[InvoiceQueryResponse] = deriveDecoder
+  implicit val encoder: Encoder[InvoiceQueryResponse] = deriveEncoder
 
 }

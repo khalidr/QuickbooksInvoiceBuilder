@@ -7,6 +7,7 @@ import com.jcube.quickbooks.model.audit.What
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{InvoiceIdWithAuditId, Payment}
 import com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger
+import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 

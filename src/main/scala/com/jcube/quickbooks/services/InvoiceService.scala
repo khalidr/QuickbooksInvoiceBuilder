@@ -2,8 +2,8 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps}
-import com.jcube.quickbooks.model.online.{Invoice, InvoiceResponse}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps}
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceQueryResponse, InvoiceResponse}
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import io.circe.{Decoder, Encoder}
@@ -15,6 +15,8 @@ trait InvoiceService[F[_]] {
   def create(invoice: Invoice): F[InvoiceId]
 
   def get(invoiceId: InvoiceId): F[InvoiceResponse]
+
+  def getByDocNumber(docNumber: DocNumber): F[Option[Invoice]]
 }
 
 object InvoiceService {
@@ -26,15 +28,18 @@ object InvoiceService {
       override protected def config: Config = cfg
 
       override def create(invoice: Invoice): F[InvoiceId] = {
-        val withUpdatedDocNumber = invoice.copy(DocNumber = DocNumber(invoice.DocNumber.value.prependedAll("R:")))
-
-        logger.debug(s"Creating invoice ${withUpdatedDocNumber.DocNumber}: " + encoder.apply(invoice).noSpaces) >>
-          post[Invoice, InvoiceResponse](withUpdatedDocNumber, cfg.invoiceUrl)(Invoice.encoder, InvoiceResponse.decoder).flatMap {
+        logger.debug(s"Creating invoice ${invoice.DocNumber}: " + encoder.apply(invoice).noSpaces) >>
+          post[Invoice, InvoiceResponse](invoice, cfg.invoiceUrl)(Invoice.encoder, InvoiceResponse.decoder).flatMap {
             _.Invoice.Id.map(_.pure).getOrElse(GeneralError(s"Invoice Id was empty. $invoice").raiseError)
           }
       }
 
       override def get(invoiceId: InvoiceId): F[InvoiceResponse] = get(cfg.invoiceUrl.addPath(invoiceId.value))
+
+      override def getByDocNumber(docNumber: DocNumber): F[Option[Invoice]] = {
+        val url = config.queryUrl.withParams("query" -> s"select * from Invoice where DocNumber = '${docNumber.value}'")
+        get[InvoiceQueryResponse](url).map(_.QueryResponse.Invoice.headOption)
+      }
     }
 }
 

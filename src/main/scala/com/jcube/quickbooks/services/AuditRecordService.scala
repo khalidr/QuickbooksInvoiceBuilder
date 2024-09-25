@@ -25,6 +25,7 @@ object AuditRecordService {
   def apply[F[_] : Async](cfg: Config, invoiceAuditIdLogger: InvoiceCsvLogger[F])(implicit encoder: Encoder[AuditRequest]): AuditRecordService[F] =
     new RestService[F] with AuditRecordService[F] {
       private val logger = Slf4jLogger.getLogger
+
       override protected def config: Config = cfg
 
       override def getDeletedRecordIds(offset: AuditRequestOffset): F[AuditIds] = {
@@ -65,21 +66,26 @@ object AuditRecordService {
         }
       }
 
-      override def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] =
-        ids.auditIds.traverse { auditId =>
-          getDeletedRecord(auditId, until)
-            .recoverWith {
-            case error =>
-              logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>
-              invoiceAuditIdLogger.logFailure(auditId, None, error) >>
-              Option.empty[AuditRecords].pure
+      override def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] = {
+        if (ids.auditIds.isEmpty) {
+          logger.info("AuditId list is empty") >>
+          (PageInfo(0,0,0), List.empty[AuditRecords]).pure
+        } else
+          ids.auditIds.traverse { auditId =>
+            getDeletedRecord(auditId, until)
+              .recoverWith {
+                case error =>
+                  logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>
+                    invoiceAuditIdLogger.logFailure(auditId, None, error) >>
+                    Option.empty[AuditRecords].pure
+              }
+          }.flatMap { records =>
+            ids.pageInfo match {
+              case Some(info) => (info, records.flatMap(_.toList)).pure
+              case _ => (PageInfo(0,0,0) -> records.flatMap(_.toList)).pure //GeneralError("PageInfo is empty").raiseError
+            }
           }
-        }.flatMap { records =>
-          ids.pageInfo match {
-            case Some(info) => (info, records.flatMap(_.toList)).pure
-            case _ => GeneralError("PageInfo is empty").raiseError
-          }
-        }
+      }
     }
 }
 

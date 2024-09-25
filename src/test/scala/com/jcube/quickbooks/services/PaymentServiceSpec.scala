@@ -52,7 +52,6 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
     val str = "https://qbonline.api.intuit.com/v3/company/0000000000/payment/38674"
     val uri = Uri.parse(str).value
 
-    uri.pathSegments
     succeed
   }
 
