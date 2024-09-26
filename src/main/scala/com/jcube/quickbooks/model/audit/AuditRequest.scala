@@ -1,14 +1,13 @@
 package com.jcube.quickbooks.model.audit
 
 import cats.implicits.catsSyntaxOptionId
-import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.Config.RealmId
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType
-import com.jcube.quickbooks.model.audit.AuditRequest.EventType.{ADD, EDIT}
 import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.{Config, safeEnumCirceDecoder}
 import enumeratum.{CirceEnum, Enum, EnumEntry}
 import io.circe.generic.semiauto.deriveEncoder
-import io.circe.{Encoder, Json}
+import io.circe.{Decoder, Encoder, Json}
 import io.estatico.newtype.macros.newtype
 
 import java.time.format.DateTimeFormatter
@@ -75,6 +74,10 @@ object AuditRequest {
     case object ADD extends EventType
 
     case object DELETE extends EventType
+
+    case class OTHER(value: String) extends EventType
+
+    override implicit val circeDecoder: Decoder[EventType] = safeEnumCirceDecoder(EventType, OTHER.apply)
 
     override def values: IndexedSeq[EventType] = findValues
   }

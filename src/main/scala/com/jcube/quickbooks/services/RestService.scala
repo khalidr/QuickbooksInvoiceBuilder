@@ -27,7 +27,7 @@ import scala.concurrent.duration.DurationInt
 abstract class RestService[F[_] : Async] {
   protected def config: Config
 
-  private def retryPolicy: RetryPolicy[F] = limitRetries(10) |+| RetryPolicies.exponentialBackoff(500.second)
+  private def retryPolicy: RetryPolicy[F] = limitRetries(10) |+| RetryPolicies.exponentialBackoff(500.millis)
 
   private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 

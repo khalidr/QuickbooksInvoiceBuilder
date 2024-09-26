@@ -9,7 +9,7 @@ import com.jcube.quickbooks.model.audit.{AuditRecord, Line, DetailType => AuditD
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.Item.ItemId
 import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, DiscountLine, Invoice, Item, ItemAccountRef, ItemRef, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
-import com.jcube.quickbooks.model.{AccountResponse, EmptyId, MappingError}
+import com.jcube.quickbooks.model.{AccountResponse, EmptyId, GeneralError, MappingError}
 import com.jcube.quickbooks.reporting.RestoredItemsCsvLogger
 import com.jcube.quickbooks.services.{AccountService, ItemService}
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -46,7 +46,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
             value = transaction.contactId.value
           ),
         txnTaxDetail = TxnTaxDetail(
-          TaxLine = taxLines
+          TaxLine = taxLines.flatten
         ),
         dueDate = transaction.dueDate,
         clientEmail = transaction.email.map(BillEmail),
@@ -74,14 +74,18 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
       Description = auditLine.description
     )
 
-  private[mappers] def buildTaxLine(auditLine: Line, transactionId: String): F[TaxLine] =
-    auditLine.taxRateId.map { rateId =>
+  private[mappers] def buildTaxLine(taxAuditLine: Line, transactionId: String): F[Option[TaxLine]] =
+    taxAuditLine.taxRateId.traverse { rateId =>
       TaxLine(
         TaxLineDetail = TaxLineDetail(
           TaxRateRef = TaxRateRef(rateId.toString)
         )
       ).pure
-    }.getOrElse(EmptyId("taxRateId", transactionId.some).raiseError)
+    }.flatMap {
+      case None if taxAuditLine.userEnteredAmount != 0 => GeneralError(s"TaxRateId was empty but there is a non-zero tax amount for transactionId $transactionId").raiseError
+      case other => other.pure
+    }
+
 
   private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountResponse, itemRecord: Item): SalesItemLineDetail = {
     SalesItemLineDetail(

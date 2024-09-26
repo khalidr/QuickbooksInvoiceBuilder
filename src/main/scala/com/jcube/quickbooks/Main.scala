@@ -34,6 +34,15 @@ object Main extends IOApp.Simple {
 
 object FromFileMain extends IOApp.Simple {
 
+  println("Enter file path for deleted audit records:")
+  private val pathStr = scala.io.StdIn.readLine()
+  private val path = Paths.get(pathStr)
+
+  if (!path.toFile.exists()) {
+    println(s"file $path does not exist")
+    exit
+  }
+
   override def run: IO[Unit] =
     for {
       config <- Config.load().liftTo[IO]
@@ -43,7 +52,7 @@ object FromFileMain extends IOApp.Simple {
       csvLogger = InvoiceCsvLogger.create[IO]()
       auditService = AuditRecordService[IO](config, csvLogger)
       _ <- InvoiceETL.forDeletedInvoicesFromFile(
-        Paths.get("deleted_auditRecords_2000-05-03T04.00.00Z-2024-05-05T03.59.59Z.json"),
+        path,
         config,
         itemSvc,
         accountSvc,
