@@ -1,5 +1,6 @@
 package com.jcube.quickbooks.services
 
+import cats.{MonadError, MonadThrow}
 import cats.effect.Async
 import cats.effect.kernel.Resource
 import cats.implicits.{catsSyntaxOptionId, catsSyntaxSemigroup, toTraverseOps}
@@ -19,15 +20,18 @@ import retry._
 import sttp.client3.asynchttpclient.cats.AsyncHttpClientCatsBackend
 import sttp.client3.circe.{asJson, circeBodySerializer}
 import sttp.client3.{DeserializationException, HttpError, Response, ResponseException, SttpBackend, SttpClientException, basicRequest}
-import sttp.model.{HeaderNames, MediaType, Uri}
+import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
 import java.net.ConnectException
 import scala.concurrent.duration.DurationInt
+
 
 abstract class RestService[F[_] : Async] {
   protected def config: Config
 
   private def retryPolicy: RetryPolicy[F] = limitRetries(10) |+| RetryPolicies.exponentialBackoff(500.millis)
+
+  private def tooManyConnectionsRetryPolicy: RetryPolicy[F] = RetryPolicies.constantDelay(1.minute)
 
   private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
@@ -47,16 +51,29 @@ abstract class RestService[F[_] : Async] {
     case _ => false.pure
   }
 
+  private def shouldRetryTooManyConnections(error: Throwable): F[Boolean] =
+    error match {
+      case i: IntuitResponseError if i.status == StatusCode.TooManyRequests => true.pure
+      case _ => false.pure
+    }
+
   private def onRetryError(error: Throwable, details: RetryDetails) = {
     logger.warn(error)(s"Error encountered on attempt ${details.retriesSoFar + 1}: ${error.getMessage}")
   }
+
+  private def retryTooManyConnections[Rs](action: => F[Rs]) =
+    retryingOnSomeErrors(
+      policy = tooManyConnectionsRetryPolicy,
+      isWorthRetrying = shouldRetryTooManyConnections,
+      onError = onRetryError
+    )(action)
 
   private def retry[Rs](action: => F[Rs]) =
     retryingOnSomeErrors(
       policy = retryPolicy,
       isWorthRetrying = isWorthRetrying,
       onError = onRetryError
-    )(action)
+    )(retryTooManyConnections(action))
 
   protected def get[Rs: Decoder](url: Uri): F[Rs] =
     retry {

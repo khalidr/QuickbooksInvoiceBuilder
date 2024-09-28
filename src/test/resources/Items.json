@@ -1,0 +1,101 @@
+{
+  "QueryResponse": {
+    "Item": [
+      {
+        "Name": "Administration Fees",
+        "Active": true,
+        "FullyQualifiedName": "Administration Fees",
+        "Taxable": false,
+        "UnitPrice": 0,
+        "Type": "Service",
+        "IncomeAccountRef": {
+          "value": "144",
+          "name": "Other Production Services"
+        },
+        "PurchaseCost": 0,
+        "TrackQtyOnHand": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "320",
+        "SyncToken": "1",
+        "MetaData": {
+          "CreateTime": "2018-02-24T15:29:17-08:00",
+          "LastUpdatedTime": "2023-01-03T17:02:35-08:00"
+        }
+      },
+      {
+        "Name": "American Express Payment",
+        "Active": true,
+        "FullyQualifiedName": "American Express Payment",
+        "Taxable": false,
+        "UnitPrice": 0,
+        "Type": "Service",
+        "IncomeAccountRef": {
+          "value": "67",
+          "name": "Undeposited Funds"
+        },
+        "PurchaseCost": 0,
+        "TrackQtyOnHand": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "217",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2015-06-08T04:56:36-07:00",
+          "LastUpdatedTime": "2015-06-08T04:56:36-07:00"
+        }
+      },
+      {
+        "Name": "Artist Development Services",
+        "Active": true,
+        "FullyQualifiedName": "Artist Development Services",
+        "Taxable": false,
+        "UnitPrice": 0,
+        "Type": "Service",
+        "IncomeAccountRef": {
+          "value": "138",
+          "name": "People Services Sales"
+        },
+        "PurchaseCost": 0,
+        "ExpenseAccountRef": {
+          "value": "176",
+          "name": "Subcontracted Services COGS"
+        },
+        "TrackQtyOnHand": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "445",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2023-01-04T14:24:38-08:00",
+          "LastUpdatedTime": "2023-01-04T14:24:38-08:00"
+        }
+      },
+      {
+        "Name": "Bad Debt Write-Off",
+        "Active": true,
+        "FullyQualifiedName": "Bad Debt Write-Off",
+        "Taxable": false,
+        "UnitPrice": 0,
+        "Type": "Service",
+        "IncomeAccountRef": {
+          "value": "324",
+          "name": "Bad Debt"
+        },
+        "PurchaseCost": 0,
+        "TrackQtyOnHand": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "254",
+        "SyncToken": "3",
+        "MetaData": {
+          "CreateTime": "2015-06-08T04:56:37-07:00",
+          "LastUpdatedTime": "2021-06-17T13:47:24-07:00"
+        }
+      }
+    ],
+    "startPosition": 1,
+    "maxResults": 1
+  },
+  "time": "2024-09-28T12:23:12.348-07:00"
+}

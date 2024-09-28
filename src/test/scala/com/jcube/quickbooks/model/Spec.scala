@@ -1,5 +1,7 @@
 package com.jcube.quickbooks.model
 
+import cats.effect.{Async, IO}
+import cats.implicits._
 import com.jcube.quickbooks.model.audit.{AuditRecords, DetailType}
 import com.jcube.quickbooks.model.audit.DetailType.TAX
 import io.circe.generic.auto._
@@ -57,6 +59,14 @@ class Spec extends AnyFlatSpec with Matchers with EitherValues {
 
 
     decode[Foo](str).value shouldBe Foo(detailType = TAX)
+  }
+
+
+
+  it should "work" in {
+    List(1, 2,4).parTraverse {i =>
+      Async[IO].pure(i * 2)
+    }
   }
 }
 

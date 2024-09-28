@@ -58,5 +58,19 @@ object ItemResponse {
   implicit val decoder: Decoder[ItemResponse] = deriveDecoder
 }
 
+case class ItemsResponse(QueryResponse: ItemsResponse.QueryResponse)
+
+object ItemsResponse {
+  case class QueryResponse(Item: List[Item])
+
+  implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder
+  implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
+
+  implicit val encoder: Encoder[ItemsResponse] = deriveEncoder
+  implicit val decoder: Decoder[ItemsResponse] = deriveDecoder
+
+
+}
+
 
 

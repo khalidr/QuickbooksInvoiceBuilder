@@ -28,7 +28,9 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
     val productAuditLines = transaction.toList.flatMap(_.lines.filter(_.`type`.contains(PRODUCT)))
 
     // todo potential optimization using parallel threads
-    val invoiceItemLinesF = productAuditLines.map(buildSalesItemLine).sequence
+    val itemsIds = productAuditLines.flatMap(_.productId.map(ItemId.apply))
+    val itemsF = itemService.get(itemsIds).map(_.QueryResponse.Item)
+    val invoiceItemLinesF = productAuditLines.map(buildSalesItemLine(_, itemsF)).sequence
     val discountLinesF = discountAuditLines.traverse(buildDiscountLine)
 
     for {
@@ -54,23 +56,25 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
       )
   }
 
-  private[mappers] def buildSalesItemLine(auditLine: Line): F[InvoiceLine] = for {
+  private[mappers] def buildSalesItemLine(auditLine: Line, itemsF: F[List[Item]]): F[InvoiceLine] = for {
     account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id).raiseError)
-    itemResponse <- auditLine.productId.map(id => itemService.get(ItemId(id))).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
-    activeItemResponse <-
-      if (!itemResponse.Item.Active)
-        itemService.update(itemResponse.Item.copy(Active = true))
+    items <- itemsF
+    item <- auditLine.productId.flatMap(id => items.find(_.Id == ItemId(id))).map(_.pure).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
+    activeItem <-
+      if (!item.Active)
+        itemService.update(item.copy(Active = true))
           .flatTap(itemResponse =>
             logger.info(s"Restored item ${itemResponse.Item.Name} with id ${itemResponse.Item.Id}") >>
               csvLogger.logItem(itemResponse.Item.Id, itemResponse.Item.Name))
-      else itemResponse.pure
+          .map(_.Item)
+      else item.pure
 
   } yield
     SalesItemLine(
       DetailType = DetailType.SalesItemLineDetail,
       Amount = auditLine.userEnteredHomeAmount,
       LineNum = auditLine.lineOrder.some,
-      SalesItemLineDetail = buildSalesLineDetail(auditLine, account, activeItemResponse.Item),
+      SalesItemLineDetail = buildSalesLineDetail(auditLine, account, activeItem),
       Description = auditLine.description
     )
 

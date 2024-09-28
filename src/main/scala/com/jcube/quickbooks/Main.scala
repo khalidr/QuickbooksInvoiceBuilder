@@ -3,10 +3,10 @@ package com.jcube.quickbooks
 import cats.effect.{IO, IOApp}
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, toTraverseOps}
 import cats.syntax.either._
-import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.InvoiceIdWithAuditId
+import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv}
 import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, UnappliedPaymentsProvider}
 import io.circe.generic.auto._

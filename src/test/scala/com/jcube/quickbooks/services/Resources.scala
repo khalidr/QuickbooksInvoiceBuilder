@@ -8,6 +8,10 @@ object Resources {
     s.getLines().mkString("\n")
   }
 
+  lazy val itemsJson: String = Using.resource(Source.fromResource("items.json")) { s =>
+    s.getLines().mkString("\n")
+  }
+
   lazy val singleAccountJson: String = Using.resource(Source.fromResource("SingleAccount.json")) { s =>
     s.getLines().mkString("\n")
   }
