@@ -3,7 +3,10 @@ package com.jcube.quickbooks.services
 import cats.Parallel
 import cats.effect.kernel.Async
 import cats.effect.std.Semaphore
-import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxMonadError, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{
+  catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId,
+  catsSyntaxFlatMapOps, catsSyntaxMonadError, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toFlatMapOps, toFunctorOps, toTraverseOps
+}
 import cats.syntax.either._
 import com.jcube.quickbooks.mappers.AuditToInvoiceMapper
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset

@@ -111,7 +111,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     val stubs = wireMockServer.getStubMappings
 
-    ItemService[IO](config).get(List(itemId)).assertThrowsError[IntuitResponseError] { case IntuitResponseError(url, status, errors, _, requestBody, _) =>
+    ItemService[IO](config).get(List(itemId)).assertThrowsError[IntuitResponseError] { case IntuitResponseError(url, status, errors, _, requestBody, _, _) =>
       url shouldBe itemUrl
       status shouldBe StatusCode.Unauthorized
       errors should include(badXmlResponse)

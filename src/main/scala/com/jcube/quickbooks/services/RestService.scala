@@ -1,6 +1,5 @@
 package com.jcube.quickbooks.services
 
-import cats.{MonadError, MonadThrow}
 import cats.effect.Async
 import cats.effect.kernel.Resource
 import cats.implicits.{catsSyntaxOptionId, catsSyntaxSemigroup, toTraverseOps}
@@ -88,7 +87,7 @@ abstract class RestService[F[_] : Async] {
                 response.body match {
                   case Right(data) => logger.debug(s"Response from $url: ${data.noSpaces}") >> data.as[Rs].liftTo
                   case Left(err) =>
-                    RestClientError(url, err.getMessage, err.some).raiseError
+                    RestClientError(url, err.getMessage, err.some, response.code).raiseError
                 }
               case _ =>
                 handleErrorResponse(url, response, None)
@@ -99,18 +98,20 @@ abstract class RestService[F[_] : Async] {
 
   private def handleErrorResponse[Rs](url: Uri, response: Response[Either[ResponseException[String, circe.Error], Json]], request: Option[Json]): F[Rs] = {
     response.body match {
-      case Right(data) => RestClientError(url, data.toString, None).raiseError
-      case Left(d@DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body", d.some).raiseError
+      case Right(data) => RestClientError(url, data.toString, None, response.code).raiseError
+      case Left(d@DeserializationException(body, error)) => RestClientError(url, s"${error.getMessage}: $body", d.some, response.code).raiseError
       case Left(h@HttpError(responseBody, statusCode)) =>
         if (responseBody.isBlank)
-          IntuitResponseError(url, statusCode, List.empty, None, None, h.some).raiseError
+          IntuitResponseError(url, statusCode, List.empty, None, None, h.some, responseBody.some).raiseError
         else
           response.contentType match {
             case Some(content) if content == MediaType.ApplicationJson.toString() =>
               decode[Json](responseBody)
                 .fold(err => {
                   RestClientError(url,
-                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: $err. ${request.map(j => s"Request: ${j.noSpaces}").getOrElse("")}", err.some
+                    s"Response could not be deserialized to IntuitErrorResponse for Get $url: ${err.getMessage}." +
+                      s" ${request.map(j => s"Request: ${j.noSpaces}").getOrElse("")}. Response: ${responseBody}", err.some,
+                    response.code
                   ).raiseError
                 },
                   iResp => {
@@ -119,12 +120,12 @@ abstract class RestService[F[_] : Async] {
                     }
 
                     errorMessagesOrError match {
-                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None, e.some).raiseError
+                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None, e.some, responseBody.some).raiseError
                       case Right(v) =>
-                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None, None).raiseError
+                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None, None, responseBody.some).raiseError
                     }
                   })
-            case _ => IntuitResponseError(url, statusCode, responseBody, None, None, None).raiseError
+            case _ => IntuitResponseError(url, statusCode, responseBody, None, None, None, responseBody.some).raiseError
           }
     }
   }
@@ -141,11 +142,11 @@ abstract class RestService[F[_] : Async] {
               .response(asJson[Json])
               .send(backend)
               .flatMap { response =>
-
                 response.code match {
-                  case code if code.isSuccess => response.body.fold(err => RestClientError(url, err.getMessage, err.some).raiseError, { json =>
-                    logger.debug(s"Response from $url: ${json.noSpaces}") >> json.as[Rs].liftTo
-                  })
+                  case code if code.isSuccess =>
+                    response.body.fold(err => RestClientError(url, err.getMessage, err.some, response.code).raiseError, { json =>
+                      logger.debug(s"Response from $url: ${json.noSpaces}") >> json.as[Rs].liftTo
+                    })
                   case _ => handleErrorResponse(url, response, requestBody.some)
                 }
               }
@@ -165,12 +166,12 @@ abstract class RestService[F[_] : Async] {
               .flatMap { response =>
                 response.code match {
                   case code if code.isSuccess =>
-                    response.body.fold(err => RestClientError(url, err, None).raiseError, { jsonString =>
+                    response.body.fold(err => RestClientError(url, err, None, code).raiseError, { jsonString =>
                       logger.debug(s"Response from $url: $jsonString") >> ().pure
                     })
                   case _ =>
                     response.body match {
-                      case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None).raiseError
+                      case Left(error) => IntuitResponseError(url, response.code, error, None, body.asJson.toString().some, None, None).raiseError
                       case Right(_) => ().pure
                     }
                 }
