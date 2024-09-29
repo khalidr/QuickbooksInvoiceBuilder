@@ -51,7 +51,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
           TaxLine = taxLines.flatten
         ),
         dueDate = transaction.dueDate,
-        clientEmail = transaction.email.map(BillEmail),
+        clientEmail = transaction.email.map(BillEmail.apply),
         txnDate = transaction.date
       )
   }

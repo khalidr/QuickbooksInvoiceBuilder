@@ -32,7 +32,7 @@ val Versions = new {
   val scaffeine = "5.3.0"
 }
 
-scalacOptions += "-Ymacro-annotations"
+scalacOptions ++= Seq("-Ymacro-annotations", "-deprecation", "-feature", "-language:implicitConversions")
 
 libraryDependencies ++= {
   import Versions._

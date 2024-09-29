@@ -40,7 +40,7 @@ object FromFileMain extends IOApp.Simple {
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
-    exit
+    exit()
   }
 
   override def run: IO[Unit] =
@@ -71,7 +71,7 @@ object FromInvoiceCsv extends IOApp.Simple {
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
-    exit
+    exit()
   }
 
   override def run: IO[Unit] =
@@ -93,7 +93,7 @@ object LinkPaymentsMain extends IOApp.Simple {
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
-    exit
+    exit()
   }
 
   private val invoiceIdsIO: IO[List[InvoiceIdWithAuditId]] =

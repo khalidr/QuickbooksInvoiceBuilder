@@ -24,7 +24,7 @@ object BulkInvoiceDelete extends IOApp.Simple {
 
     if (!path.toFile.exists()) {
       println(s"file $path does not exist")
-      exit
+      exit()
     }
 
     for {
