@@ -97,7 +97,7 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] = {
     // use a semaphore with 8 permits to ensure we dont exceed the 10 requests per second limit
-    Semaphore(8).flatMap { sem =>
+    Semaphore(7).flatMap { sem =>
       invoices.parTraverse { invoiceAndAuditId =>
         //mockLoad
         for {
