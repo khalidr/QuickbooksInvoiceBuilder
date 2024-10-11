@@ -4,17 +4,16 @@ import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{containing, equalToJson, okJson, urlEqualTo}
 import com.jcube.quickbooks.model.Config
-import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords, AuditRequest}
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset.Zero
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest}
 import com.jcube.quickbooks.reporting.InvoiceCsvLogger
 import com.jcube.quickbooks.services.Resources.{deletedSingleAuditJson, singleAuditJson}
 import io.circe.literal.JsonStringContext
 import io.circe.syntax.EncoderOps
 import org.scalatest.OptionValues.convertOptionToValuable
-import org.scalatest.matchers.must.Matchers.be
 
 import java.time.ZonedDateTime
 
@@ -22,7 +21,7 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
   "AuditRecordService" should "successfully fetch auditRecords of a Deleted invoice" in {
 
-    val dateRange = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-05T03:59:59.000Z"))
+    val dateRange = DateRange(ZonedDateTime.parse("2023-05-03T04:00:00.000Z"), ZonedDateTime.parse("2023-05-05T03:59:59.000Z"))
 
     val cfg = config.copy(dateRange = dateRange)
 
@@ -61,7 +60,717 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
   it should "parse an AuditLog response" in {
     val responseJson =
       json"""
-      {"logs":[{"what":{"defaultEventDescription":"","entity":{"AGENT_ID":"1332518575","TX_TYPE_ID":"4","LIST_TYPE_ID":"7","USER_ID":"1388896660","TX_AMOUNT":"300.0000000","ADDITIONAL_INFO":"{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"rethink\":false,\"accountantName\":\"Dana Kirkland\"}","AUDIT_ID":"99932673","DOC_NUM":"2161","CONTEXT_INFORMATION":"{\"intuitTid\":\"1-6635ced5-171b1e3d46a9f5c87b65dc3a\",\"locale\":\"US\",\"userAgent\":\"V3DotNetSDK4.0.0.0\",\"remoteAddress\":\"203.0.113.14\",\"span\":null,\"trace\":null,\"originalAssetId\":null,\"originalAssetAlias\":null,\"qboAuditEnabled\":true,\"language\":\"en\"}","TX_NAME":"Sunbright","ACTION_TYPE_ID":"5","ELEMENTID":"9764","TX_CURRENCY_TYPE":"1","TX_DATE":"2019-01-11","op_type":"I","AUDIT_DATE_TIME":"2024-05-03 22:59:50","APP_ASSET_ID":"3821321876121796053","TX_ACCOUNT":"1100 Accounts Receivable","LAST_MODIFIED_UTC":"2024-05-04 05:59:49.759000000","COMPANY_ID":"0000000000"},"entityType":"audit_info","eventType":"DELETE","extractedFields":{},"groupEventType":"","id":"9764","version":"2","realmId":"0000000000","intuitTid":"1-6635ced5-171b1e3d46a9f5c87b65dc3a","isGroup":false,"idempotenceKey":"25_audit_0eb6ad6d388ce8705344a794ddd3742f","documentIsComplete":"true"},"when":{"createdDate":"2024-05-04T05:59:49.759Z","updatedDate":"2024-05-04T05:59:49.759Z"},"where":{"deviceId":"","ipAddress":"","userAgent":""},"who":{"userId":"1388896660","accountant":"{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"}},{"what":{"defaultEventDescription":"","entity":{"TX_TYPE_ID":"4","LIST_TYPE_ID":"7","ELEMENTID":"9764","TRANSACTION":{"date":"2019-01-11","homeAmount":300.0,"metadata":{"createdByUserId":"1388881510","created":"2019-01-11T17:34:34Z","modifiedByAppId":"System","modified":"2019-01-11T17:43:30Z","createdByAppId":"System","modifiedByUserId":"1388881510"},"addresses":[],"customFields":[],"tagIds":[],"shippingInfo":{},"dueDate":"2019-01-11","externalTransactionReferences":[],"type":"INVOICE","isModifiedInClosedPeriod":false,"balance":0.0,"referenceNumber":"2161","purchaseOrderInfo":{},"journalEntryInfo":{"isAdjusting":false},"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"estimateInfo":{},"voided":false,"id":"9764","sourceEntityVersion":3,"lines":[{"homeAmount":300.0,"deferred":false,"amount":300.0,"netAmount":0.0,"isModifiedInClosedPeriod":false,"accountReceivablePaidState":"HAS_BEEN","sequence":0,"accountId":"82","lineOrder":0,"referenceNumber":"2161","otherAccountId":"284","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":0.0},{"homeAmount":-300.0,"deferred":false,"amount":-300.0,"quantity":20.0,"productId":"381","serviceDate":"2019-01-11","netAmount":0.0,"description":"3D Content - Jan 7-11","type":"PRODUCT","isModifiedInClosedPeriod":false,"sequence":1,"accountId":"284","lineOrder":1,"rate":{"type":"ABSOLUTE","value":15.0},"otherAccountId":"82","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":0.0}],"merchantAccountServiceInfo":{"amount":0.0},"amount":300.0,"deliveryInfo":{"deliveryType":"PRINT"},"contactId":"815","active":true,"nonPostingTransactionInfo":{},"version":3,"accountReceivablePaidState":"HAS_BEEN","accountId":"82","companyId":"0000000000","salesPrintState":"HAS_BEEN","customFieldValues":[]},"AUDIT_DATE_TIME":"2019-01-11 09:43:30","AUDIT_ID":"0000000000-9764-0-0-1547228610","op_ts":"2019-01-11 09:43:30.000000","LAST_MODIFIED_UTC":"2019-01-11 17:43:30.000000000","COMPANY_ID":"0000000000"},"entityType":"audit_info_system","extractedFields":{},"groupEventType":"","id":"9764","version":"","realmId":"0000000000","intuitTid":"","isGroup":false,"idempotenceKey":"audittxn_historic_0000000000_9764_0_1705014393516","documentIsComplete":"true"},"when":{"createdDate":"2019-01-11T17:43:30.000Z","updatedDate":"2019-01-11T17:43:30.000Z"},"where":{"deviceId":"","ipAddress":"","userAgent":""},"who":{"accountant":"{}"}},{"what":{"defaultEventDescription":"","entity":{"AGENT_ID":"1388877265","TX_TYPE_ID":"4","LIST_TYPE_ID":"7","USER_ID":"1388881510","TX_AMOUNT":"300.0000000","TRANSACTION":{"date":"2019-01-11","homeAmount":300.0,"metadata":{"auditId":"2500000002986852070","createdByUserId":"1388881510","auditDateTime":"2019-01-11T09:36:10","created":"2019-01-11T17:34:34Z","modifiedByAppId":"5837808609172952360","modified":"2019-01-11T17:36:10Z","createdByAppId":"5837808609172952360","modifiedByUserId":"1388881510"},"addresses":[],"customFields":[],"tagIds":[],"shippingInfo":{},"dueDate":"2019-01-11","externalTransactionReferences":[],"type":"INVOICE","isModifiedInClosedPeriod":false,"balance":300.0,"referenceNumber":"2161","purchaseOrderInfo":{},"journalEntryInfo":{"isAdjusting":false},"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"estimateInfo":{},"voided":false,"id":"9764","sourceEntityVersion":3,"lines":[{"homeAmount":300.0,"deferred":false,"amount":300.0,"netAmount":0.0,"isModifiedInClosedPeriod":false,"accountReceivablePaidState":"NEEDS_TO_BE","sequence":0,"accountId":"82","lineOrder":0,"referenceNumber":"2161","otherAccountId":"284","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":300.0},{"homeAmount":-300.0,"deferred":false,"amount":-300.0,"quantity":20.0,"productId":"381","serviceDate":"2019-01-11","netAmount":0.0,"description":"3D Content - Jan 7-11","type":"PRODUCT","isModifiedInClosedPeriod":false,"sequence":1,"accountId":"284","lineOrder":1,"rate":{"type":"ABSOLUTE","value":15.0},"otherAccountId":"82","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":0.0}],"merchantAccountServiceInfo":{"amount":0.0},"amount":300.0,"deliveryInfo":{"deliveryType":"PRINT"},"contactId":"815","active":true,"nonPostingTransactionInfo":{},"version":2,"accountReceivablePaidState":"NEEDS_TO_BE","accountId":"82","companyId":"0000000000","salesPrintState":"HAS_BEEN","customFieldValues":[]},"AUDIT_ID":"2500000002986852070","DOC_NUM":"2161","op_ts":"2019-01-11 09:36:10.000000","TX_NAME":"Sunbright","ACTION_TYPE_ID":"4","ELEMENTID":"9764","TX_CURRENCY_TYPE":"1","TX_DATE":"2019-01-11 00:00:00","AUDIT_DATE_TIME":"2019-01-11 09:36:10","APP_ASSET_ID":"5837808609172952360","TX_ACCOUNT":"1100 Accounts Receivable","COMPANY_ID":"0000000000"},"entityType":"audit_info","eventType":"EDIT","extractedFields":{},"groupEventType":"","id":"9764","version":"2","realmId":"0000000000","intuitTid":"","isGroup":false,"idempotenceKey":"audittxn_historic_0000000000_9764_0_1705014393516","documentIsComplete":"true"},"when":{"createdDate":"2019-01-11T17:36:10.000Z","updatedDate":"2019-01-11T17:36:10.000Z"},"where":{"deviceId":"","ipAddress":"","userAgent":""},"who":{"userId":"1388881510","accountant":"{}"}},{"what":{"defaultEventDescription":"","entity":{"AGENT_ID":"1388877265","TX_TYPE_ID":"4","LIST_TYPE_ID":"7","USER_ID":"1388881510","TX_AMOUNT":"300.0000000","TRANSACTION":{"date":"2019-01-11","homeAmount":300.0,"metadata":{"auditId":"2500000002986849703","createdByUserId":"1388881510","auditDateTime":"2019-01-11T09:34:37","created":"2019-01-11T17:34:34Z","modifiedByAppId":"5837808609172952360","modified":"2019-01-11T17:34:37Z","createdByAppId":"5837808609172952360","modifiedByUserId":"1388881510"},"addresses":[],"customFields":[],"tagIds":[],"shippingInfo":{},"dueDate":"2019-01-11","externalTransactionReferences":[],"type":"INVOICE","isModifiedInClosedPeriod":false,"balance":300.0,"referenceNumber":"2161","purchaseOrderInfo":{},"journalEntryInfo":{"isAdjusting":false},"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"estimateInfo":{},"voided":false,"id":"9764","sourceEntityVersion":3,"lines":[{"homeAmount":300.0,"deferred":false,"amount":300.0,"netAmount":0.0,"isModifiedInClosedPeriod":false,"accountReceivablePaidState":"NEEDS_TO_BE","sequence":0,"accountId":"82","lineOrder":0,"referenceNumber":"2161","otherAccountId":"284","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":300.0},{"homeAmount":-300.0,"deferred":false,"amount":-300.0,"quantity":20.0,"productId":"381","serviceDate":"2019-01-11","netAmount":0.0,"description":"3D Content - Jan 7-11","type":"PRODUCT","isModifiedInClosedPeriod":false,"sequence":1,"accountId":"284","lineOrder":1,"rate":{"type":"ABSOLUTE","value":15.0},"otherAccountId":"82","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":0.0}],"merchantAccountServiceInfo":{"amount":0.0},"amount":300.0,"deliveryInfo":{"deliveryType":"PRINT"},"contactId":"815","active":true,"nonPostingTransactionInfo":{},"version":1,"accountReceivablePaidState":"NEEDS_TO_BE","accountId":"82","companyId":"0000000000","salesPrintState":"HAS_BEEN","customFieldValues":[]},"AUDIT_ID":"2500000002986849703","DOC_NUM":"2161","op_ts":"2019-01-11 09:34:37.000000","TX_NAME":"Sunbright","ACTION_TYPE_ID":"4","ELEMENTID":"9764","TX_CURRENCY_TYPE":"1","TX_DATE":"2019-01-11 00:00:00","AUDIT_DATE_TIME":"2019-01-11 09:34:37","APP_ASSET_ID":"5837808609172952360","TX_ACCOUNT":"1100 Accounts Receivable","COMPANY_ID":"0000000000"},"entityType":"audit_info","eventType":"EDIT","extractedFields":{},"groupEventType":"","id":"9764","version":"2","realmId":"0000000000","intuitTid":"","isGroup":false,"idempotenceKey":"audittxn_historic_0000000000_9764_0_1705014393516","documentIsComplete":"true"},"when":{"createdDate":"2019-01-11T17:34:37.000Z","updatedDate":"2019-01-11T17:34:37.000Z"},"where":{"deviceId":"","ipAddress":"","userAgent":""},"who":{"userId":"1388881510","accountant":"{}"}},{"what":{"defaultEventDescription":"","entity":{"AGENT_ID":"1388877265","TX_TYPE_ID":"4","LIST_TYPE_ID":"7","USER_ID":"1388881510","TX_AMOUNT":"300.0000000","TRANSACTION":{"date":"2019-01-11","homeAmount":300.0,"metadata":{"auditId":"2500000002986849623","createdByUserId":"1388881510","auditDateTime":"2019-01-11T09:34:34","created":"2019-01-11T17:34:34Z","modifiedByAppId":"5837808609172952360","modified":"2019-01-11T17:34:34Z","createdByAppId":"5837808609172952360","modifiedByUserId":"1388881510"},"addresses":[],"customFields":[],"tagIds":[],"shippingInfo":{},"dueDate":"2019-01-11","externalTransactionReferences":[],"type":"INVOICE","isModifiedInClosedPeriod":false,"balance":300.0,"referenceNumber":"2161","purchaseOrderInfo":{},"journalEntryInfo":{"isAdjusting":false},"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"estimateInfo":{},"voided":false,"id":"9764","sourceEntityVersion":3,"lines":[{"homeAmount":300.0,"deferred":false,"amount":300.0,"netAmount":0.0,"isModifiedInClosedPeriod":false,"accountReceivablePaidState":"NEEDS_TO_BE","sequence":0,"accountId":"82","lineOrder":0,"referenceNumber":"2161","otherAccountId":"284","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":300.0},{"homeAmount":-300.0,"deferred":false,"amount":-300.0,"quantity":20.0,"productId":"381","serviceDate":"2019-01-11","netAmount":0.0,"description":"3D Content - Jan 7-11","type":"PRODUCT","isModifiedInClosedPeriod":false,"sequence":1,"accountId":"284","lineOrder":1,"rate":{"type":"ABSOLUTE","value":15.0},"otherAccountId":"82","userEnteredAmount":300.0,"userEnteredHomeAmount":300.0,"customerId":"815","isInventoryCostingLine":false,"currency":{"currencyType":"USD","exchangeRate":{"type":"ABSOLUTE","value":1.0}},"taxAmount":0.0,"isForexGainLossLine":false,"openBalance":0.0}],"merchantAccountServiceInfo":{"amount":0.0},"amount":300.0,"deliveryInfo":{"deliveryType":"PRINT"},"contactId":"815","active":true,"nonPostingTransactionInfo":{},"version":0,"accountReceivablePaidState":"NEEDS_TO_BE","accountId":"82","companyId":"0000000000","salesPrintState":"NEEDS_TO_BE","customFieldValues":[]},"AUDIT_ID":"2500000002986849623","DOC_NUM":"2161","op_ts":"2019-01-11 09:34:34.000000","TX_NAME":"Sunbright","ACTION_TYPE_ID":"3","ELEMENTID":"9764","TX_CURRENCY_TYPE":"1","TX_DATE":"2019-01-11 00:00:00","AUDIT_DATE_TIME":"2019-01-11 09:34:34","APP_ASSET_ID":"5837808609172952360","TX_ACCOUNT":"1100 Accounts Receivable","COMPANY_ID":"0000000000"},"entityType":"audit_info","eventType":"ADD","extractedFields":{},"groupEventType":"","id":"9764","version":"2","realmId":"0000000000","intuitTid":"","isGroup":false,"idempotenceKey":"audittxn_historic_0000000000_9764_0_1705014393516","documentIsComplete":"true"},"when":{"createdDate":"2019-01-11T17:34:34.000Z","updatedDate":"2019-01-11T17:34:34.000Z"},"where":{"deviceId":"","ipAddress":"","userAgent":""},"who":{"userId":"1388881510","accountant":"{}"}}],"pageInfo":{"totalLogs":5,"startIndex":0,"size":50}}
+      {
+  "logs": [
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1332518575",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388896660",
+          "TX_AMOUNT": "300.0000000",
+          "ADDITIONAL_INFO": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"rethink\":false,\"accountantName\":\"Dana Kirkland\"}",
+          "AUDIT_ID": "99932673",
+          "DOC_NUM": "2161",
+          "CONTEXT_INFORMATION": "{\"intuitTid\":\"1-6635ced5-171b1e3d46a9f5c87b65dc3a\",\"locale\":\"US\",\"userAgent\":\"V3DotNetSDK4.0.0.0\",\"remoteAddress\":\"203.0.113.14\",\"span\":null,\"trace\":null,\"originalAssetId\":null,\"originalAssetAlias\":null,\"qboAuditEnabled\":true,\"language\":\"en\"}",
+          "TX_NAME": "Sunbright",
+          "ACTION_TYPE_ID": "5",
+          "ELEMENTID": "9764",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2019-01-11",
+          "op_type": "I",
+          "AUDIT_DATE_TIME": "2024-05-03 22:59:50",
+          "APP_ASSET_ID": "3821321876121796053",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "LAST_MODIFIED_UTC": "2024-05-04 05:59:49.759000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "DELETE",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "9764",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "1-6635ced5-171b1e3d46a9f5c87b65dc3a",
+        "isGroup": false,
+        "idempotenceKey": "25_audit_0eb6ad6d388ce8705344a794ddd3742f",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2024-05-04T05:59:49.759Z",
+        "updatedDate": "2024-05-04T05:59:49.759Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388896660",
+        "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "ELEMENTID": "9764",
+          "TRANSACTION": {
+            "date": "2019-01-11",
+            "homeAmount": 300,
+            "metadata": {
+              "createdByUserId": "1388881510",
+              "created": "2019-01-11T17:34:34Z",
+              "modifiedByAppId": "System",
+              "modified": "2019-01-11T17:43:30Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388881510"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2019-01-11",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 0,
+            "referenceNumber": "2161",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "9764",
+            "sourceEntityVersion": 3,
+            "lines": [
+              {
+                "homeAmount": 300,
+                "deferred": false,
+                "amount": 300,
+                "netAmount": 0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "HAS_BEEN",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "2161",
+                "otherAccountId": "284",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 0
+              },
+              {
+                "homeAmount": -300,
+                "deferred": false,
+                "amount": -300,
+                "quantity": 20,
+                "productId": "381",
+                "serviceDate": "2019-01-11",
+                "netAmount": 0,
+                "description": "3D Content - Jan 7-11",
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "284",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 15
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0
+            },
+            "amount": 300,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "815",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 3,
+            "accountReceivablePaidState": "HAS_BEEN",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "HAS_BEEN",
+            "customFieldValues": []
+          },
+          "AUDIT_DATE_TIME": "2019-01-11 09:43:30",
+          "AUDIT_ID": "0000000000-9764-0-0-1547228610",
+          "op_ts": "2019-01-11 09:43:30.000000",
+          "LAST_MODIFIED_UTC": "2019-01-11 17:43:30.000000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info_system",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "9764",
+        "version": "",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_9764_0_1705014393516",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2019-01-11T17:43:30.000Z",
+        "updatedDate": "2019-01-11T17:43:30.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1388877265",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388881510",
+          "TX_AMOUNT": "300.0000000",
+          "TRANSACTION": {
+            "date": "2019-01-11",
+            "homeAmount": 300,
+            "metadata": {
+              "auditId": "2500000002986852070",
+              "createdByUserId": "1388881510",
+              "auditDateTime": "2019-01-11T09:36:10",
+              "created": "2019-01-11T17:34:34Z",
+              "modifiedByAppId": "5837808609172952360",
+              "modified": "2019-01-11T17:36:10Z",
+              "createdByAppId": "5837808609172952360",
+              "modifiedByUserId": "1388881510"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2019-01-11",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 300,
+            "referenceNumber": "2161",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "9764",
+            "sourceEntityVersion": 3,
+            "lines": [
+              {
+                "homeAmount": 300,
+                "deferred": false,
+                "amount": 300,
+                "netAmount": 0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "2161",
+                "otherAccountId": "284",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 300
+              },
+              {
+                "homeAmount": -300,
+                "deferred": false,
+                "amount": -300,
+                "quantity": 20,
+                "productId": "381",
+                "serviceDate": "2019-01-11",
+                "netAmount": 0,
+                "description": "3D Content - Jan 7-11",
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "284",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 15
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0
+            },
+            "amount": 300,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "815",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 2,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "HAS_BEEN",
+            "customFieldValues": []
+          },
+          "AUDIT_ID": "2500000002986852070",
+          "DOC_NUM": "2161",
+          "op_ts": "2019-01-11 09:36:10.000000",
+          "TX_NAME": "Sunbright",
+          "ACTION_TYPE_ID": "4",
+          "ELEMENTID": "9764",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2019-01-11 00:00:00",
+          "AUDIT_DATE_TIME": "2019-01-11 09:36:10",
+          "APP_ASSET_ID": "5837808609172952360",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "EDIT",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "9764",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_9764_0_1705014393516",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2019-01-11T17:36:10.000Z",
+        "updatedDate": "2019-01-11T17:36:10.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388881510",
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1388877265",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388881510",
+          "TX_AMOUNT": "300.0000000",
+          "TRANSACTION": {
+            "date": "2019-01-11",
+            "homeAmount": 300,
+            "metadata": {
+              "auditId": "2500000002986849703",
+              "createdByUserId": "1388881510",
+              "auditDateTime": "2019-01-11T09:34:37",
+              "created": "2019-01-11T17:34:34Z",
+              "modifiedByAppId": "5837808609172952360",
+              "modified": "2019-01-11T17:34:37Z",
+              "createdByAppId": "5837808609172952360",
+              "modifiedByUserId": "1388881510"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2019-01-11",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 300,
+            "referenceNumber": "2161",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "9764",
+            "sourceEntityVersion": 3,
+            "lines": [
+              {
+                "homeAmount": 300,
+                "deferred": false,
+                "amount": 300,
+                "netAmount": 0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "2161",
+                "otherAccountId": "284",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 300
+              },
+              {
+                "homeAmount": -300,
+                "deferred": false,
+                "amount": -300,
+                "quantity": 20,
+                "productId": "381",
+                "serviceDate": "2019-01-11",
+                "netAmount": 0,
+                "description": "3D Content - Jan 7-11",
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "284",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 15
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0
+            },
+            "amount": 300,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "815",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 1,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "HAS_BEEN",
+            "customFieldValues": []
+          },
+          "AUDIT_ID": "2500000002986849703",
+          "DOC_NUM": "2161",
+          "op_ts": "2019-01-11 09:34:37.000000",
+          "TX_NAME": "Sunbright",
+          "ACTION_TYPE_ID": "4",
+          "ELEMENTID": "9764",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2019-01-11 00:00:00",
+          "AUDIT_DATE_TIME": "2019-01-11 09:34:37",
+          "APP_ASSET_ID": "5837808609172952360",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "EDIT",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "9764",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_9764_0_1705014393516",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2019-01-11T17:34:37.000Z",
+        "updatedDate": "2019-01-11T17:34:37.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388881510",
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1388877265",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388881510",
+          "TX_AMOUNT": "300.0000000",
+          "TRANSACTION": {
+            "date": "2019-01-11",
+            "homeAmount": 300,
+            "metadata": {
+              "auditId": "2500000002986849623",
+              "createdByUserId": "1388881510",
+              "auditDateTime": "2019-01-11T09:34:34",
+              "created": "2019-01-11T17:34:34Z",
+              "modifiedByAppId": "5837808609172952360",
+              "modified": "2019-01-11T17:34:34Z",
+              "createdByAppId": "5837808609172952360",
+              "modifiedByUserId": "1388881510"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2019-01-11",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 300,
+            "referenceNumber": "2161",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "9764",
+            "sourceEntityVersion": 3,
+            "lines": [
+              {
+                "homeAmount": 300,
+                "deferred": false,
+                "amount": 300,
+                "netAmount": 0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "2161",
+                "otherAccountId": "284",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 300
+              },
+              {
+                "homeAmount": -300,
+                "deferred": false,
+                "amount": -300,
+                "quantity": 20,
+                "productId": "381",
+                "serviceDate": "2019-01-11",
+                "netAmount": 0,
+                "description": "3D Content - Jan 7-11",
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "284",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 15
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 300,
+                "userEnteredHomeAmount": 300,
+                "customerId": "815",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1
+                  }
+                },
+                "taxAmount": 0,
+                "isForexGainLossLine": false,
+                "openBalance": 0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0
+            },
+            "amount": 300,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "815",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 0,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "AUDIT_ID": "2500000002986849623",
+          "DOC_NUM": "2161",
+          "op_ts": "2019-01-11 09:34:34.000000",
+          "TX_NAME": "Sunbright",
+          "ACTION_TYPE_ID": "3",
+          "ELEMENTID": "9764",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2019-01-11 00:00:00",
+          "AUDIT_DATE_TIME": "2019-01-11 09:34:34",
+          "APP_ASSET_ID": "5837808609172952360",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "ADD",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "9764",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_9764_0_1705014393516",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2019-01-11T17:34:34.000Z",
+        "updatedDate": "2019-01-11T17:34:34.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388881510",
+        "accountant": "{}"
+      }
+    }
+  ],
+  "pageInfo": {
+    "totalLogs": 5,
+    "startIndex": 0,
+    "size": 50
+  }
+}
           """
 
     responseJson.as[AuditRecords].value.pageInfo.totalLogs shouldBe 5
