@@ -29,6 +29,8 @@ class InvoiceETLSpec extends AsyncUnitSpec {
       mock[AccountService[IO]],
       mock[InvoiceService[IO]],
       mock[AuditRecordService[IO]],
+      mock[TaxCodeService[IO]],
+      mock[TaxRateService[IO]],
       mock[InvoiceCsvLogger[IO]]) {
 
       override protected def run(offset: AuditRequest.AuditRequestOffset): IO[PageInfo] = {
@@ -45,6 +47,6 @@ class InvoiceETLSpec extends AsyncUnitSpec {
       }
     }
 
-    etl.run().asserting {_ => unprocessedAuditRecords.get() shouldBe 0}
+    etl.run().asserting { _ => unprocessedAuditRecords.get() shouldBe 0 }
   }
 }

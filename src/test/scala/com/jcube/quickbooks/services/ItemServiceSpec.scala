@@ -3,11 +3,13 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, okJson, urlPathEqualTo}
-import com.jcube.quickbooks.model.online.Item
+import com.github.tomakehurst.wiremock.client.WireMock._
+import com.jcube.quickbooks.model.online.{Item, ItemResponse, ItemsResponse}
 import com.jcube.quickbooks.model.{Config, IntuitResponseError}
 import com.jcube.quickbooks.model.online.Item.ItemId
+import com.jcube.quickbooks.services.ItemService.itemsQuery
 import com.jcube.quickbooks.services.Resources.{itemsJson, singleItemJson}
+import io.circe.parser
 import org.scalatest.Inspectors.forAll
 import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
@@ -119,6 +121,59 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }
   }
 
+  it should "successfully parse a response with an empty list of Items" in {
+    val itemIds = List("320", "217", "445", "254").map(ItemId.apply)
+    val queryUrl: Uri = config.queryUrl.withParams("query" -> s"select * from Item where Id in (${itemIds.map(id => s"'$id'").mkString(",")})")
+    val pathSegment = queryUrl.pathSegments.toString
+    val cache: Cache[ItemId, Item] = Scaffeine().build()
+    wireMockServer.stubFor(
+      WireMock.get(urlPathEqualTo(pathSegment))
+        .willReturn(okJson(
+          """
+            |{
+            | "QueryResponse": {},
+            | "time": "2024-10-08T12:55:58.227-07:00"
+            |}
+            |""".stripMargin)))
+
+    ItemService[IO](config, cache).get(itemIds).asserting { response =>
+      response.QueryResponse.Item shouldBe empty
+    }
+  }
+
+  it should "fetch active and non-active items and add them to cache" in {
+    val activeItem = ItemId("320")
+    val inactiveItem = ItemId("217")
+    val cachedItem = ItemId("445")
+    val cache: Cache[ItemId, Item] = Scaffeine().build()
+
+    info("item already exists in cache")
+    cache.put(ItemId("445"), parser.parse(singleItemJson.replace(""""Id": "320"""", """"Id": "445"""")).value.as[ItemsResponse].value.QueryResponse.Item.head)
+
+    info("return an active item")
+    val wiremockScenario = "Query Active Items"
+    wireMockServer.stubFor(
+        WireMock.get(urlPathEqualTo("/query"))
+          .withQueryParam("query", equalTo("select * from Item where Id in ('320','217')"))
+          .inScenario(wiremockScenario)
+          .whenScenarioStateIs("Started")
+          .willReturn(okJson(singleItemJson)))
+      .setNewScenarioState("Active Items Done")
+
+    info("and return an inactive item")
+    wireMockServer.stubFor(
+        WireMock.get(urlPathEqualTo("/query"))
+          .withQueryParam("query", equalTo("select * from Item where Id in ('217') and Active = 'false'"))
+          .inScenario(wiremockScenario)
+          .whenScenarioStateIs("Active Items Done")
+          .willReturn(okJson(singleItemJson.replace(""""Id": "320"""", """"Id": "217""""))))
+      .setNewScenarioState("Inactive Items Done")
+
+    ItemService[IO](config, cache).get(List(activeItem, inactiveItem, cachedItem)).asserting { response =>
+      response.QueryResponse.Item.size shouldBe 3
+    }
+
+  }
 
   "ItemService" should "work" ignore {
     val cfg = Config.load().value
@@ -129,4 +184,5 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }
   }
 }
+
 

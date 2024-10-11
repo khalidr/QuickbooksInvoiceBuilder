@@ -19,27 +19,27 @@ trait WireMockSupport extends BeforeAndAfterAll with EitherValues with ScalaFutu
 
   lazy val wireMockServer = new WireMockServer(wireMockConfig().dynamicPort())
 
+  lazy val wiremockBaseUrl = s"http://localhost:${wireMockServer.port()}"
   def config: Config = {
-    val url = s"http://localhost:${wireMockServer.port()}"
     val cfg = ConfigFactory.parseString(
       s"""
-         |wiremock.url = "$url"
+         |wiremock.url = "$wiremockBaseUrl"
          |app {
          |  realmId = "0000000000"
          |  cookieFile = "cookie"
          |  authorization = "Intuit_APIKey intuit_apikey=REPLACE_WITH_YOUR_API_KEY, intuit_apikey_version=1.0"
          |  audit {
          |    batchSize = 50
-         |    url = "$url"
+         |    url = "$wiremockBaseUrl"
          |  }
          |  online {
-         |    baseUrl = "$url"
-         |    itemUrl = "$url/item"
-         |    accountUrl = "$url/account"
-         |    invoiceUrl = "$url/invoice"
-         |    paymentUrl = "$url/payment"
-         |    batchUrl = "$url/batch"
-         |    queryUrl = "$url/query"
+         |    baseUrl = "$wiremockBaseUrl"
+         |    itemUrl = "$wiremockBaseUrl/item"
+         |    accountUrl = "$wiremockBaseUrl/account"
+         |    invoiceUrl = "$wiremockBaseUrl/invoice"
+         |    paymentUrl = "$wiremockBaseUrl/payment"
+         |    batchUrl = "$wiremockBaseUrl/batch"
+         |    queryUrl = "$wiremockBaseUrl/query"
          |  }
          |}
          |

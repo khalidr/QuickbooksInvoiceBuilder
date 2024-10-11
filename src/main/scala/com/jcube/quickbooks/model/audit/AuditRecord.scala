@@ -5,7 +5,7 @@ import com.jcube.quickbooks.model.audit.AuditRequest.EventType
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.CustomerRef
-import com.jcube.quickbooks.model.safeEnumCirceDecoder
+import com.jcube.quickbooks.model.{TaxCodeId, TaxRateId, safeEnumCirceDecoder}
 import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json}
@@ -16,17 +16,17 @@ import java.time.{LocalDate, LocalDateTime, ZonedDateTime}
 
 
 case class Metadata(
-                     auditId: String,
-                     createdByUserId: String,
-                     monolithTransactionChunked: Boolean,
-                     auditDateTime: String,
-                     created: String,
-                     modifiedByAppId: String,
-                     modified: String,
-                     clusterId: Int,
-                     createdByAppId: String,
-                     modifiedByUserId: String,
-                     csn: String
+//                     auditId: String,
+//                     createdByUserId: String,
+//                     monolithTransactionChunked: Boolean,
+                     //auditDateTime: String,
+                     created: ZonedDateTime,
+//                     modifiedByAppId: String,
+                     //modified: String,
+//                     clusterId: Int,
+//                     createdByAppId: String,
+//                     modifiedByUserId: String,
+//                     csn: String
                    )
 
 object Metadata {
@@ -73,7 +73,7 @@ case class OfxMatchInformation(
                               )
 
 
-case class Rate(`type`: String, value: Double)
+case class Rate(`type`: RateType, value: Double)
 
 case class Line(
                  homeAmount: Double,
@@ -97,13 +97,14 @@ case class Line(
                  accountId: Option[String],
                  //ofxMatchInformation: Option[OfxMatchInformation],
                  lineOrder: Int,
-                 userEnteredAmount: Double,
-                 userEnteredHomeAmount: Double,
-                 isInventoryCostingLine: Boolean,
+                 userEnteredAmount: Option[Double],
+                 userEnteredHomeAmount: Option[Double],
+                 //isInventoryCostingLine: Boolean,
                  //taxOverrideDeltaAmount: Double,
                  //lastModified: String,
-                 taxAmount: Double,
-                 isForexGainLossLine: Boolean,
+                 //taxAmount: Double,
+                 //isForexGainLossLine: Boolean,
+                taxCodeId: Option[TaxCodeId],
                  openBalance: Double,
                  `type`: Option[TransactionLineType],
                  productId: Option[String],
@@ -112,7 +113,7 @@ case class Line(
                  detailType: Option[DetailType],
                  itemRateType: Option[String],
                  description: Option[String],
-                 taxRateId: Option[Int],
+                 taxRateId: Option[TaxRateId],
                  customerId: CustomerId,
                  accountReceivablePaidState: Option[String]
                )
@@ -122,12 +123,11 @@ object Line {
   implicit val encoder: Encoder[Line] = deriveEncoder*/
 }
 
-
 case class Transaction(
                         date: Option[LocalDate],
                         //                        homeAmount: Double,
                         //                        homeCostAmount: Option[Double],
-                        //                        //  metadata: Metadata,
+                        metadata: Option[Metadata],
                         //                        //  addresses: List[String],
                         //                        customFields: List[String],
                         //                        tagIds: List[String],
@@ -159,7 +159,7 @@ case class Transaction(
                         //                        exceptionFlag: Boolean,
                         //                        lastModified: String,
                         //                        indirectTaxInfo: Map[String, Double],
-                        referenceNumber: String,
+                        referenceNumber: Option[String],
                         dueDate: Option[LocalDate],
                         email: Option[String],
                         contactId: CustomerId,
@@ -168,8 +168,10 @@ case class Transaction(
 
 object Transaction {
   @newtype case class CustomerId(value: String)
-  object CustomerId  {
+
+  object CustomerId {
     implicit val decoder: Decoder[CustomerId] = (c: HCursor) => c.as[String].map(CustomerId.apply)
+
     def fromCustomerRef(customerRef: CustomerRef) = CustomerId(customerRef.value)
   }
 }
@@ -279,6 +281,7 @@ sealed trait TransactionLineType extends EnumEntry
 
 object TransactionLineType extends Enum[TransactionLineType] with CirceEnum[TransactionLineType] {
   case object PRODUCT extends TransactionLineType
+
   case class Other(value: String) extends TransactionLineType
 
   override implicit val circeDecoder: Decoder[TransactionLineType] = safeEnumCirceDecoder(TransactionLineType, Other.apply)
@@ -289,7 +292,9 @@ sealed trait DetailType extends EnumEntry
 
 object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
   case object TAX extends DetailType
+
   case object DISCOUNT extends DetailType
+
   case class Other(value: String) extends DetailType
 
   override implicit val circeDecoder: Decoder[DetailType] = safeEnumCirceDecoder(DetailType, Other.apply)
@@ -297,15 +302,19 @@ object DetailType extends Enum[DetailType] with CirceEnum[DetailType] {
   override def values: IndexedSeq[DetailType] = findValues
 }
 
-//sealed trait RateType extends EnumEntry
-//
-//object RateType extends Enum[RateType] with CirceEnum[RateType] {
-//  case object PERCENTAGE extends RateType
-//
-//  case object ABSOLUTE extends RateType
-//
-//  override def values: IndexedSeq[RateType] = findValues
-//}
+sealed trait RateType extends EnumEntry
+
+object RateType extends Enum[RateType] with CirceEnum[RateType] {
+  case object PERCENTAGE extends RateType
+
+  case object ABSOLUTE extends RateType
+
+  case class Other(value: String) extends RateType
+
+  override def values: IndexedSeq[RateType] = findValues
+
+  override implicit val circeDecoder: Decoder[RateType] = safeEnumCirceDecoder(RateType, Other.apply)
+}
 
 //sealed trait ItemRateType extends EnumEntry
 //

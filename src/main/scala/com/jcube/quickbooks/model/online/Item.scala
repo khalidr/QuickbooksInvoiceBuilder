@@ -64,7 +64,12 @@ object ItemsResponse {
   case class QueryResponse(Item: List[Item])
 
   implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder
-  implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
+  implicit val qrDecoder: Decoder[QueryResponse] =
+    Decoder.instance { cursor =>
+      for {
+        items <- cursor.downField("Item").as[Option[List[Item]]]
+      } yield QueryResponse(items.toList.flatten)
+    }
 
   implicit val encoder: Encoder[ItemsResponse] = deriveEncoder
   implicit val decoder: Decoder[ItemsResponse] = deriveDecoder

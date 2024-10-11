@@ -2,14 +2,10 @@ package com.jcube.quickbooks.services
 
 import cats.Parallel
 import cats.effect.kernel.Async
-import cats.effect.std.Semaphore
-import cats.implicits.{
-  catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId,
-  catsSyntaxFlatMapOps, catsSyntaxMonadError, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toFlatMapOps, toFunctorOps, toTraverseOps
-}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxMonadError, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import cats.syntax.either._
 import com.jcube.quickbooks.mappers.AuditToInvoiceMapper
-import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
+import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecord, AuditRecords, PageInfo}
@@ -17,13 +13,14 @@ import com.jcube.quickbooks.model.online.Invoice
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.{Config, IntuitResponseError}
 import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, ParseInvoiceCsv, RestoredItemsCsvLogger}
+import com.jcube.quickbooks.syntax._
 import io.circe.jawn.decode
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.nio.file.Path
-import java.time.ZonedDateTime
+import java.time.{LocalDate, ZoneOffset, ZonedDateTime}
 import scala.io.Source
 import scala.language.postfixOps
 import scala.util.Using
@@ -53,17 +50,27 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
                                                             accountService: AccountService[F],
                                                             invoiceService: InvoiceService[F],
                                                             auditRecordService: AuditRecordService[F],
-                                                            csvLogger: InvoiceCsvLogger[F]
+                                                            taxCodeService: TaxCodeService[F],
+                                                            taxRateService: TaxRateService[F],
+                                                            csvLogger: InvoiceCsvLogger[F],
+                                                            invoiceTransactionDatesRange: Option[DateRange] = None // invoice transaction dates to include
                                                            ) extends InvoiceETL[F] {
   private val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
-  //todo should be best effort, so recover from failures
-  protected val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService, RestoredItemsCsvLogger.create[F]()).map(_)
+  protected val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService, taxCodeService, taxRateService, RestoredItemsCsvLogger.create[F]()).map(_)
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
     auditRecordService.getDeletedRecordIds(offset)
       .flatMap(auditRecordService.getDeletedRecords(_, ZonedDateTime.now()))
+      .map { case (pageInfo, auditRecordsList) =>
+        // only include Audit Records for invoices with transaction within the "Dates" range
+        pageInfo -> auditRecordsList.filter { records =>
+          records.logs.headOption.flatMap(_.what.entity.TRANSACTION.flatMap(_.date)).exists { txnDate =>
+            invoiceTransactionDatesRange.forall(_.dateIsIn(txnDate.atStartOfDay(ZoneOffset.UTC)))
+          }
+        }
+      }
 
   protected def transform(auditRecordsList: List[AuditRecords]): F[List[(Invoice, AuditId)]] = {
     def transform(auditRecords: AuditRecords): F[List[(Invoice, AuditId)]] = {
@@ -84,32 +91,19 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
     }
 
     // use semaphore here to control the number of parallel threads being used to make intuit REST calls.
-    Semaphore(3).flatMap { sem =>
-      auditRecordsList.parTraverse { records =>
-        for {
-          _ <- sem.acquire
-          transformed <- transform(records)
-          _ <- sem.release
-        } yield transformed
-      }.map(_.flatten)
-    }
+    auditRecordsList.safeParTraverse(3) {
+      transform
+    }.map(_.flatten)
   }
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] = {
     // use a semaphore with 8 permits to ensure we dont exceed the 10 requests per second limit
-    Semaphore(7).flatMap { sem =>
-      invoices.parTraverse { invoiceAndAuditId =>
-        //mockLoad
-        for {
-          _ <- sem.acquire
-          _ <- loadInvoice(invoiceAndAuditId)
-          _ <- sem.release
-        }
-        yield ()
+    invoices
+      .safeParTraverse(7) {
+        //loadInvoice
+        mockLoad
       }.void
-    }
   }
-
 
   private def mockLoad(invoiceAndAuditId: (Invoice, AuditId)): F[Unit] = {
     csvLogger
@@ -150,6 +144,7 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
 
           case Some(_) =>
             run(offset).flatMap {
+
               case p@PageInfo(totalLogs, startIndex, _) =>
                 if (startIndex < totalLogs)
                   loop(AuditRequestOffset(startIndex + config.batchSize.value), p.some)
@@ -167,6 +162,7 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
     _ <- logger.debug(s"${pageInfoWithAuditRecords._1} Extracted AuditRecords count: ${pageInfoWithAuditRecords._2.size}")
     (pageInfo, auditRecords) = pageInfoWithAuditRecords
     invoices <- transform(auditRecords)
+    _ <- logger.debug(s"Transformed ${invoices.size} invoices")
     _ <- load(invoices)
   } yield pageInfo
 }
@@ -177,10 +173,12 @@ private class AuditIdListInterpreter[F[_] : Async : Parallel](
                                                                itemService: ItemService[F],
                                                                accountService: AccountService[F],
                                                                invoiceService: InvoiceService[F],
+                                                               taxCodeService: TaxCodeService[F],
+                                                               taxRateService: TaxRateService[F],
                                                                auditRecordService: AuditRecordService[F],
                                                                csvLogger: InvoiceCsvLogger[F]
                                                              )
-  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, csvLogger) {
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger) {
 
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
     AuditIds(None, ids).pure
@@ -195,8 +193,10 @@ private class AuditRecordsFileInterpreter[F[_] : Async : Parallel](path: Path,
                                                                    accountService: AccountService[F],
                                                                    invoiceService: InvoiceService[F],
                                                                    auditRecordService: AuditRecordService[F],
+                                                                   taxCodeService: TaxCodeService[F],
+                                                                   taxRateService: TaxRateService[F],
                                                                    csvLogger: InvoiceCsvLogger[F])
-  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, csvLogger) {
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger) {
 
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
     val value = decode[AuditRecords](Using.resource(Source.fromFile(path.toString)) {
@@ -216,8 +216,10 @@ private class InvoiceCsvFileInterpreter[F[_] : Async : Parallel](path: Path,
                                                                  accountService: AccountService[F],
                                                                  invoiceService: InvoiceService[F],
                                                                  auditRecordService: AuditRecordService[F],
+                                                                 taxCodeService: TaxCodeService[F],
+                                                                 taxRateService: TaxRateService[F],
                                                                  csvLogger: InvoiceCsvLogger[F])
-  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, csvLogger) {
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger) {
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
     for {
       lines <- ParseInvoiceCsv(path)
@@ -228,13 +230,20 @@ private class InvoiceCsvFileInterpreter[F[_] : Async : Parallel](path: Path,
 }
 
 object InvoiceETL {
+
+  case class InvoiceDateRange(min: LocalDate, max: LocalDate)
+
+  // for a date range of when the invoice was deleted
   def forDateRange[F[_] : Async : Parallel](config: Config,
                                             itemService: ItemService[F],
                                             accountService: AccountService[F],
                                             invoiceService: InvoiceService[F],
                                             auditRecordService: AuditRecordService[F],
-                                            csvLogger: InvoiceCsvLogger[F]): InvoiceETL[F] =
-    new DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
+                                            taxCodeService: TaxCodeService[F],
+                                            taxRateService: TaxRateService[F],
+                                            csvLogger: InvoiceCsvLogger[F],
+                                            invoiceTxnDateRange: Option[DateRange]): InvoiceETL[F] =
+    new DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger, invoiceTxnDateRange)
 
   def forAuditIds[F[_] : Async : Parallel](ids: List[AuditId],
                                            config: Config,
@@ -242,9 +251,11 @@ object InvoiceETL {
                                            accountService: AccountService[F],
                                            invoiceService: InvoiceService[F],
                                            auditRecordService: AuditRecordService[F],
+                                           taxCodeService: TaxCodeService[F],
+                                           taxRateService: TaxRateService[F],
                                            csvLogger: InvoiceCsvLogger[F]
                                           ): InvoiceETL[F] =
-    new AuditIdListInterpreter[F](ids, config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
+    new AuditIdListInterpreter[F](ids, config, itemService, accountService, invoiceService, taxCodeService, taxRateService, auditRecordService, csvLogger)
 
   def forDeletedInvoicesFromFile[F[_] : Async : Parallel](path: Path,
                                                           config: Config,
@@ -252,17 +263,21 @@ object InvoiceETL {
                                                           accountService: AccountService[F],
                                                           invoiceService: InvoiceService[F],
                                                           auditRecordService: AuditRecordService[F],
+                                                          taxCodeService: TaxCodeService[F],
+                                                          taxRateService: TaxRateService[F],
                                                           csvLogger: InvoiceCsvLogger[F]
                                                          ): InvoiceETL[F] =
-    new AuditRecordsFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
+    new AuditRecordsFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger)
 
   def forInvoiceCsvFile[F[_] : Async : Parallel](path: Path,
                                                  config: Config,
                                                  itemService: ItemService[F],
                                                  accountService: AccountService[F],
                                                  invoiceService: InvoiceService[F],
+                                                 taxCodeService: TaxCodeService[F],
+                                                 taxRateService: TaxRateService[F],
                                                  auditRecordService: AuditRecordService[F],
                                                  csvLogger: InvoiceCsvLogger[F]
                                                 ): InvoiceETL[F] =
-    new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, csvLogger)
+    new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger)
 }

@@ -12,7 +12,7 @@ sealed abstract class AppError(message: Option[String], cause: Option[Throwable]
 
 case class MappingError(msg: String) extends AppError(Some(msg), None)
 
-case class EmptyId(kind: String, auditRecordId: Option[String])
+case class EmptyValue(kind: String, auditRecordId: Option[String])
   extends AppError(Some(s"Id for $kind was empty. ${auditRecordId.map(id => s"auditRecord transactionId = $id").getOrElse("")} "), None)
 
 case class GeneralError(msg: String) extends AppError(msg.some, none)

@@ -198,14 +198,6 @@ object TaxLineDetail {
   implicit val decoder: Decoder[TaxLineDetail] = deriveDecoder
 }
 
-case class TaxRateRef(value: String)
-
-object TaxRateRef {
-
-  implicit val encoder: Encoder[TaxRateRef] = deriveEncoder
-  implicit val decoder: Decoder[TaxRateRef] = deriveDecoder
-}
-
 case class CustomerMemo(value: String)
 
 case class SalesTermRef(

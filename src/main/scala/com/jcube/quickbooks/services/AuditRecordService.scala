@@ -2,14 +2,14 @@ package com.jcube.quickbooks.services
 
 import cats.Parallel
 import cats.effect.Async
-import cats.effect.std.Semaphore
-import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toFlatMapOps, toFunctorOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import com.jcube.quickbooks.reporting.InvoiceCsvLogger
+import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.Encoder
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
@@ -29,8 +29,6 @@ object AuditRecordService {
       private val logger = Slf4jLogger.getLogger
 
       override protected def config: Config = cfg
-
-      private val semaphore = Semaphore[F](8)
 
       override def getDeletedRecordIds(offset: AuditRequestOffset): F[AuditIds] = {
         val request = AuditRequest.forRange(config, config.dateRange, offset, DELETE)
@@ -56,7 +54,7 @@ object AuditRecordService {
 
         auditRecordsF.flatMap {
           records =>
-            if (records.logs.map(_.when.createdDate).distinct.minOption.exists(minCreatedDate => config.dateRange.dateIsIn(minCreatedDate)))
+            if (records.logs.flatMap(_.what.entity.TRANSACTION.flatMap(_.metadata.map(_.created))).distinct.minOption.exists(minCreatedDate => config.dateRange.dateIsIn(minCreatedDate)))
               invoiceAuditIdLogger
                 .logFailure(
                   id,
@@ -75,26 +73,18 @@ object AuditRecordService {
           logger.info("AuditId list is empty") >>
             (PageInfo(0, 0, 0), List.empty[AuditRecords]).pure
         } else {
-          semaphore.flatMap { sem =>
-            ids.auditIds.parTraverse { auditId =>
-
-              for {
-                _ <- sem.acquire
-                records <- getDeletedRecord(auditId, until)
-                  .recoverWith {
-                    case error =>
-                      logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>
-                        invoiceAuditIdLogger.logFailure(auditId, None, error) >>
-                        Option.empty[AuditRecords].pure
-                  }
-                _ <- sem.release
-              } yield records
-
-            }.flatMap { records =>
-              ids.pageInfo match {
-                case Some(info) => (info, records.flatMap(_.toList)).pure
-                case _ => (PageInfo(0, 0, 0) -> records.flatMap(_.toList)).pure //GeneralError("PageInfo is empty").raiseError
+          ids.auditIds.safeParTraverse(8) { auditId =>
+            getDeletedRecord(auditId, until)
+              .recoverWith {
+                case error =>
+                  logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>
+                    invoiceAuditIdLogger.logFailure(auditId, None, error) >>
+                    Option.empty[AuditRecords].pure
               }
+          }.flatMap { records =>
+            ids.pageInfo match {
+              case Some(info) => (info, records.flatMap(_.toList)).pure
+              case _ => (PageInfo(0, 0, 0) -> records.flatMap(_.toList)).pure //GeneralError("PageInfo is empty").raiseError
             }
           }
         }

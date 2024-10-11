@@ -1,12 +1,11 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxApplicativeId, toFlatMapOps, toFunctorOps}
+import cats.implicits.{catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps}
 import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Item.ItemId
 import com.jcube.quickbooks.model.online.{Item, ItemResponse, ItemsResponse}
-import com.jcube.quickbooks.services.caching.fetchFromCache
 import com.softwaremill.quicklens.ModifyPimp
 import io.circe.Decoder
 
@@ -24,31 +23,42 @@ object ItemService {
     override def config: Config = cfg
 
     override def get(ids: List[ItemId]): F[ItemsResponse] = {
-      val foundInCache = ids.flatMap { id =>
+      val distinctIds = ids.distinct
+      val foundInCache = distinctIds.flatMap { id =>
         cache.getIfPresent(id)
       }
 
-      val notFound = ids.diff(foundInCache)
+      val notInCache = distinctIds.diff(foundInCache.map(_.Id))
 
-      if (notFound.nonEmpty) {
-        val url = config.queryUrl.withParams("query" -> s"select * from Item where Id in (${notFound.map(id => s"'${id.value}'").mkString(",")})")
-        get[ItemsResponse](url).map { itemsResponse =>
-          //add to cache
-          itemsResponse.QueryResponse.Item.foreach { item =>
+      if (notInCache.nonEmpty) {
+        val url = config.queryUrl.withParams("query" -> itemsQuery(notInCache, active = true))
+
+        for {
+          activeItemsResponse <- get[ItemsResponse](url)
+          returnedIds = activeItemsResponse.QueryResponse.Item.map(_.Id)
+          notActiveIds = notInCache diff returnedIds
+          nonActiveItemsResponse <-  if(notActiveIds.nonEmpty) get[ItemsResponse](url.withParams("query" -> itemsQuery(notActiveIds, active = false))).map(_.some) else Option.empty.pure
+        } yield {
+          val nonActiveItems = nonActiveItemsResponse.toList.flatMap(_.QueryResponse.Item)
+          (activeItemsResponse.QueryResponse.Item ++ nonActiveItems).foreach { item =>
             cache.put(item.Id, item)
           }
-          itemsResponse.modify(_.QueryResponse.Item).using(_ ++ foundInCache)
+
+          activeItemsResponse.modify(_.QueryResponse.Item).using(_ ++ foundInCache ++ nonActiveItems)
         }
       } else {
         ItemsResponse(QueryResponse = ItemsResponse.QueryResponse(foundInCache)).pure
       }
     }
-
     override def update(item: Item): F[ItemResponse] =
       post[Item, ItemResponse](item, cfg.itemUri)
         .flatTap { response =>
           cache.put(response.Item.Id, response.Item).pure
         }
   }
+
+  def itemsQuery(ids: List[ItemId], active: Boolean): String =
+    s"select * from Item where Id in (${ids.map(id => s"'${id.value}'").mkString(",")})${if (!active) " and Active = 'false'" else ""}"
+
 }
 

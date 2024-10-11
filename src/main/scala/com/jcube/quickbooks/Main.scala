@@ -8,16 +8,20 @@ import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.InvoiceIdWithAuditId
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
 
 import java.nio.file.Paths
+import java.time.{LocalDate, Month, ZoneOffset}
 import scala.io.Source
 import scala.sys.exit
 import scala.util.Using
 
 
 object Main extends IOApp.Simple {
+
+  private val includeInvoiceDates = None //DateRange(LocalDate.of(2014,Month.JANUARY, 1).atStartOfDay(ZoneOffset.UTC),  LocalDate.of(2014, Month.DECEMBER, 31).atStartOfDay(ZoneOffset.UTC)).some // 0
+  //private val includeInvoiceDates = DateRange(LocalDate.of(2016,Month.JANUARY, 1).atStartOfDay(ZoneOffset.UTC),  LocalDate.of(2016, Month.DECEMBER, 31).atStartOfDay(ZoneOffset.UTC))
 
   override def run: IO[Unit] =
     for {
@@ -26,8 +30,10 @@ object Main extends IOApp.Simple {
       itemSvc = ItemService[IO](config)
       invoiceSvc = InvoiceService[IO](config)
       csvLogger = InvoiceCsvLogger.create[IO]()
+      taxCodeService = TaxCodeService[IO](config)
+      taxRateService = TaxRateService[IO](config)
       auditService = AuditRecordService[IO](config, csvLogger)
-      _ <- InvoiceETL.forDateRange(config, itemSvc, accountSvc, invoiceSvc, auditService, csvLogger).run()
+      _ <- InvoiceETL.forDateRange(config, itemSvc, accountSvc, invoiceSvc, auditService, taxCodeService, taxRateService, csvLogger, includeInvoiceDates).run()
     } yield ()
 
 }
@@ -51,6 +57,8 @@ object FromFileMain extends IOApp.Simple {
       invoiceSvc = InvoiceService[IO](config)
       csvLogger = InvoiceCsvLogger.create[IO]()
       auditService = AuditRecordService[IO](config, csvLogger)
+      taxCodeService = TaxCodeService[IO](config)
+      taxRateService = TaxRateService[IO](config)
       _ <- InvoiceETL.forDeletedInvoicesFromFile(
         path,
         config,
@@ -58,6 +66,8 @@ object FromFileMain extends IOApp.Simple {
         accountSvc,
         invoiceSvc,
         auditService,
+        taxCodeService,
+        taxRateService,
         csvLogger
       ).run()
     } yield ()
@@ -82,7 +92,9 @@ object FromInvoiceCsv extends IOApp.Simple {
       invoiceSvc = InvoiceService[IO](config)
       csvLogger = InvoiceCsvLogger.create[IO]()
       auditService = AuditRecordService[IO](config, csvLogger)
-      _ <- InvoiceETL.forInvoiceCsvFile(path, config, itemSvc, accountSvc, invoiceSvc, auditService, csvLogger).run()
+      taxCodeService = TaxCodeService[IO](config)
+      taxRateService = TaxRateService[IO](config)
+      _ <- InvoiceETL.forInvoiceCsvFile(path, config, itemSvc, accountSvc, invoiceSvc, taxCodeService, taxRateService, auditService, csvLogger).run()
     } yield ()
 }
 

@@ -8,13 +8,17 @@ import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line, DetailType => AuditDetailType}
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.Item.ItemId
-import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, DiscountLine, Invoice, Item, ItemAccountRef, ItemRef, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
-import com.jcube.quickbooks.model.{AccountResponse, EmptyId, GeneralError, MappingError}
+import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, DiscountLine, Invoice, Item, ItemAccountRef, ItemRef, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRate, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
+import com.jcube.quickbooks.model.{AccountResponse, EmptyValue, GeneralError, MappingError, TaxCodeId}
 import com.jcube.quickbooks.reporting.RestoredItemsCsvLogger
-import com.jcube.quickbooks.services.{AccountService, ItemService}
+import com.jcube.quickbooks.services.{AccountService, ItemService, TaxCodeService, TaxRateService}
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], itemService: ItemService[F], csvLogger: RestoredItemsCsvLogger[F]) {
+class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
+                                         itemService: ItemService[F],
+                                         taxCodeService: TaxCodeService[F],
+                                         taxRateService: TaxRateService[F],
+                                         csvLogger: RestoredItemsCsvLogger[F]) {
   private val logger = Slf4jLogger.getLogger[F]
 
   def map(auditRecord: AuditRecord): F[Invoice] = {
@@ -36,11 +40,12 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
     for {
       invoiceLines <- invoiceItemLinesF
       transaction <- transaction.map(_.pure).getOrElse(MappingError(s"No transactions for auditRecord ${auditRecord.what.id}").raiseError)
-      taxLines <- taxAuditLines.map(buildTaxLine(_, transaction.id)).sequence
+      taxLines <- taxAuditLines.map(buildTaxLine(_, transaction.id, productAuditLines.flatMap(_.taxCodeId).headOption)).sequence
       discountLines <- discountLinesF
+      refNumber <- transaction.referenceNumber.map(_.pure).getOrElse(GeneralError(s"ReferenceNumber missing for ${transaction.id}").raiseError)
     } yield
       Invoice.create(
-        docNumber = DocNumber(transaction.referenceNumber).withMarker("R:"),
+        docNumber = DocNumber(refNumber).withMarker("R:"),
         line = invoiceLines ++ discountLines,
         customerRef =
           CustomerRef(
@@ -48,7 +53,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
             value = transaction.contactId.value
           ),
         txnTaxDetail = TxnTaxDetail(
-          TaxLine = taxLines.flatten
+          TaxLine = taxLines
         ),
         dueDate = transaction.dueDate,
         clientEmail = transaction.email.map(BillEmail.apply),
@@ -57,9 +62,9 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
   }
 
   private[mappers] def buildSalesItemLine(auditLine: Line, itemsF: F[List[Item]]): F[InvoiceLine] = for {
-    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyId("AccountId", auditLine.id).raiseError)
+    account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyValue("AccountId", auditLine.id).raiseError)
     items <- itemsF
-    item <- auditLine.productId.flatMap(id => items.find(_.Id == ItemId(id))).map(_.pure).getOrElse(EmptyId("ItemId", auditLine.id).raiseError)
+    item <- auditLine.productId.flatMap(id => items.find(_.Id == ItemId(id))).map(_.pure).getOrElse(EmptyValue("ItemId", auditLine.id).raiseError)
     activeItem <-
       if (!item.Active)
         itemService.update(item.copy(Active = true))
@@ -68,28 +73,54 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
               csvLogger.logItem(itemResponse.Item.Id, itemResponse.Item.Name))
           .map(_.Item)
       else item.pure
-
+    userEnteredHomeAmount <- auditLine.userEnteredHomeAmount.map(_.pure).getOrElse(EmptyValue("userEnteredHomeAmount", auditLine.id).raiseError)
   } yield
     SalesItemLine(
       DetailType = DetailType.SalesItemLineDetail,
-      Amount = auditLine.userEnteredHomeAmount,
+      Amount = userEnteredHomeAmount,
       LineNum = auditLine.lineOrder.some,
       SalesItemLineDetail = buildSalesLineDetail(auditLine, account, activeItem),
       Description = auditLine.description
     )
 
-  private[mappers] def buildTaxLine(taxAuditLine: Line, transactionId: String): F[Option[TaxLine]] =
+  private[mappers] def buildTaxLine(taxAuditLine: Line, transactionId: String, maybeTaxCodeId: Option[TaxCodeId]): F[TaxLine] =
     taxAuditLine.taxRateId.traverse { rateId =>
       TaxLine(
         TaxLineDetail = TaxLineDetail(
-          TaxRateRef = TaxRateRef(rateId.toString)
+          TaxRateRef = TaxRateRef(rateId, None)
         )
       ).pure
     }.flatMap {
-      case None if taxAuditLine.userEnteredAmount != 0 => GeneralError(s"TaxRateId was empty but there is a non-zero tax amount for transactionId $transactionId").raiseError
-      case other => other.pure
+      case None => buildTaxLineFromTaxCode(maybeTaxCodeId, transactionId, taxAuditLine)
+      case Some(taxLine) => taxLine.pure
     }
 
+  private def buildTaxLineFromTaxCode(maybeTaxCodeId: Option[TaxCodeId], transactionId: String, taxAuditLine: Line): F[TaxLine] = {
+    maybeTaxCodeId match {
+      case Some(taxCodeId) =>
+        taxRatesForCode(taxCodeId).flatMap { taxRates =>
+          taxAuditLine.rate.flatMap(rate => taxRates.find(_.RateValue == rate.value))
+            .map { taxRate =>
+              TaxLine(
+                TaxLineDetail(
+                  TaxRateRef(taxRate.Id, None)
+                )
+              ).pure
+            }
+            .getOrElse(GeneralError(s"Could not find a taxRate for taxCode $maybeTaxCodeId using ${taxAuditLine.rate}" +
+              s" transactionId $transactionId line # ${taxAuditLine.lineOrder}").raiseError)
+        }
+      case None =>
+        GeneralError(s"Both TaxCode and TaxRate are empty so cannot calculate tax for transactionId $transactionId line # ${taxAuditLine.lineOrder}").raiseError
+    }
+  }
+
+  private def taxRatesForCode(taxCodeId: TaxCodeId): F[List[TaxRate]] =
+    for {
+      taxCode <- taxCodeService.get(taxCodeId)
+      rateIds = taxCode.toList.flatMap(_.SalesTaxRateList.TaxRateDetail.map(_.TaxRateRef.value))
+      taxRates <- taxRateService.get(rateIds: _*)
+    } yield  taxRates
 
   private[mappers] def buildSalesLineDetail(line: Line, accountRecord: AccountResponse, itemRecord: Item): SalesItemLineDetail = {
     SalesItemLineDetail(
@@ -97,7 +128,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F], item
         name = itemRecord.Name,
         value = itemRecord.Id.value
       ).some,
-      UnitPrice = line.quantity.map(line.userEnteredAmount / _),
+      UnitPrice = line.quantity.map(line.userEnteredAmount.getOrElse(0.0) / _),
       Qty = line.quantity,
       ItemAccountRef = ItemAccountRef(
         name = accountRecord.Account.Id,
