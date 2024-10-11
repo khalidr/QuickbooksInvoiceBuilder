@@ -1,7 +1,7 @@
 package com.jcube.quickbooks.services
 
 import cats.Monad
-import cats.implicits._
+import cats.implicits.{toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.audit.AuditRecord
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
@@ -34,9 +34,11 @@ object UnappliedPaymentsProvider {
       records match {
         case first :: second :: tail =>
           // a potential payment
+          val firstAmount = first.amount.getOrElse(0.0)
+          val secondAmount = second.amount.getOrElse(0.0)
           val updatedPayments =
-            if (second.amount < first.amount)
-              payments :+ PaymentQueryKey(UnappliedAmount(first.amount - second.amount),
+            if (secondAmount < firstAmount)
+              payments :+ PaymentQueryKey(UnappliedAmount(firstAmount - firstAmount),
                 second.date.withZoneSameInstant(ZoneId.of("America/New_York")).toLocalDate, CustomerRef.forId(second.customerId.value))
             else
               payments
@@ -62,6 +64,6 @@ object UnappliedPaymentsProvider {
     loop(withAccountsReceivablePaidStateLinesOnly, List.empty)
   }
 
-  private case class AccountsReceivableBalance(amount: Double, customerId: CustomerId, date: ZonedDateTime)
+  private case class AccountsReceivableBalance(amount: Option[Double], customerId: CustomerId, date: ZonedDateTime)
 }
 

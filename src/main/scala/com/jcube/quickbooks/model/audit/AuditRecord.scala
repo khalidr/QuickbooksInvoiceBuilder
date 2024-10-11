@@ -76,19 +76,19 @@ case class OfxMatchInformation(
 case class Rate(`type`: RateType, value: Double)
 
 case class Line(
-                 homeAmount: Double,
-                 deferred: Boolean,
+                 //homeAmount: Double,
+                 //deferred: Boolean,
                  homeCostAmount: Option[Double],
                  isModifiedInClosedPeriod: Boolean,
                  remainingAmount: Option[Double],
                  customExtensionValues: Option[List[String]],
                  otherAccountId: Option[String],
                  inclusiveAmount: Option[Double],
-                 currency: Currency,
+                 //currency: Currency,
                  id: Option[String],
                  //subTotalAmount: Double,
-                 amount: Double,
-                 netAmount: Double,
+                 amount: Option[Double],
+                 //netAmount: Double,
                  //costAmount: Double,
                  clearState: Option[String],
                  //transactionId: String,
@@ -105,7 +105,7 @@ case class Line(
                  //taxAmount: Double,
                  //isForexGainLossLine: Boolean,
                 taxCodeId: Option[TaxCodeId],
-                 openBalance: Double,
+                 openBalance: Option[Double],
                  `type`: Option[TransactionLineType],
                  productId: Option[String],
                  quantity: Option[Double],
@@ -373,7 +373,7 @@ object AuditRecords {
     }
   }
 
-  implicit val decoder: Decoder[AuditRecords] = deriveDecoder[AuditRecords]
+  implicit val decoder: Decoder[AuditRecords] = deriveDecoder
 }
 
 case class AuditIds(pageInfo: Option[PageInfo], auditIds: List[AuditId])

@@ -138,6 +138,9 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
     )
   }
 
-  private[mappers] def buildDiscountLine(line: Line): F[DiscountLine] = DiscountLine.forAmount(line.amount).pure
+  private[mappers] def buildDiscountLine(line: Line): F[DiscountLine] =
+    line.amount.map {amount =>
+      DiscountLine.forAmount(amount).pure
+    }.getOrElse(EmptyValue("line.amount", None).raiseError)
 }
 
