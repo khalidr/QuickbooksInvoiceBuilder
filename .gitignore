@@ -4,3 +4,5 @@
 /target/
 /project/target/
 /project/build.properties
+logs
+*.iml
