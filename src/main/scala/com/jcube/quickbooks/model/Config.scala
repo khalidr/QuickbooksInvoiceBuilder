@@ -37,7 +37,7 @@ object Config {
 
   def load(): Either[AppError, Config] = load(ConfigFactory.load())
   def load(typeSafeConfig: TypeSafeConfig): Either[AppError, Config] = {
-    val range = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-04T16:00:00.000Z"))
+    val range = DateRange(ZonedDateTime.parse("2024-01-01T00:00:00.000Z"), ZonedDateTime.now())
     lazy val auth: Auth = Auth(typeSafeConfig.getString("app.authorization"))
     lazy val cookie: Cookie = {
       val source = Source.fromResource(typeSafeConfig.getString("app.cookieFile"))
