@@ -46,15 +46,15 @@ trait InvoiceETL[F[_]] {
 }
 
 class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
-                                                            itemService: ItemService[F],
-                                                            accountService: AccountService[F],
-                                                            invoiceService: InvoiceService[F],
-                                                            auditRecordService: AuditRecordService[F],
-                                                            taxCodeService: TaxCodeService[F],
-                                                            taxRateService: TaxRateService[F],
-                                                            csvLogger: InvoiceCsvLogger[F],
-                                                            invoiceTransactionDatesRange: Option[DateRange] = None // invoice transaction dates to include
-                                                           ) extends InvoiceETL[F] {
+                                                    itemService: ItemService[F],
+                                                    accountService: AccountService[F],
+                                                    invoiceService: InvoiceService[F],
+                                                    auditRecordService: AuditRecordService[F],
+                                                    taxCodeService: TaxCodeService[F],
+                                                    taxRateService: TaxRateService[F],
+                                                    csvLogger: InvoiceCsvLogger[F],
+                                                    invoiceTransactionDatesRange: Option[DateRange] = None // invoice transaction dates to include
+                                                   ) extends InvoiceETL[F] {
   protected val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
   private val toInvoiceFn: AuditRecord => F[Invoice] =
@@ -132,14 +132,15 @@ class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
 
     def loop(offset: AuditRequestOffset, pageInfo: Option[PageInfo]): F[Option[PageInfo]] = {
       //loop if its the first time or there is still more to fetch
-      logger.info("PageInfo: " + pageInfo.toString) >> {
+      logger.info(pageInfo.map(p => s"fetching page ${p.toString}").getOrElse("")) >> {
         run(offset).flatMap {
           case p@PageInfo(totalLogs, startIndex, size) =>
             // Calculate the next offset based on the current batch size
             val nextIndex = startIndex + size
             // Continue looping if there are more records to fetch
             if (nextIndex < totalLogs) loop(AuditRequestOffset(nextIndex), p.some)
-            else Option.empty[PageInfo].pure
+            else
+              logger.debug(s"Done fetching. Total logs nextIndex $nextIndex exceeds total logs $totalLogs") >> Option.empty[PageInfo].pure
         }
       }
     }
