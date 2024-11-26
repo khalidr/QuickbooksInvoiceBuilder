@@ -45,7 +45,7 @@ trait InvoiceETL[F[_]] {
   def run(): F[Unit]
 }
 
-private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
+class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
                                                             itemService: ItemService[F],
                                                             accountService: AccountService[F],
                                                             invoiceService: InvoiceService[F],
@@ -55,9 +55,10 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
                                                             csvLogger: InvoiceCsvLogger[F],
                                                             invoiceTransactionDatesRange: Option[DateRange] = None // invoice transaction dates to include
                                                            ) extends InvoiceETL[F] {
-  private val logger: Logger[F] = Slf4jLogger.getLogger[F]
+  protected val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
-  protected val toInvoiceFn: AuditRecord => F[Invoice] = new AuditToInvoiceMapper[F](accountService, itemService, taxCodeService, taxRateService, RestoredItemsCsvLogger.create[F]()).map(_)
+  private val toInvoiceFn: AuditRecord => F[Invoice] =
+    new AuditToInvoiceMapper[F](accountService, itemService, taxCodeService, taxRateService, RestoredItemsCsvLogger.create[F]()).map(_)
 
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
@@ -78,22 +79,21 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
         toInvoiceFn(auditRecord)
           .map(_ -> auditRecord.what.id)
           .redeemWith(
-            {
-              case response: IntuitResponseError if response.status.isServerError || response.status.isClientError =>
-                response.raiseError[F, List[(Invoice, AuditId)]]
-
-              case err =>
-                logger
-                  .warn(err)(s"Transformation failed for AuditRecord ${auditRecord.what.id.value}, doc_num ${auditRecord.what.entity.DOC_NUM}") >>
-                  csvLogger.logFailure(auditRecord, err) >> List.empty[(Invoice, AuditId)].pure
+            { err =>
+              logger
+                .warn(err)(s"Transformation failed for AuditRecord ${auditRecord.what.id.value}, doc_num ${auditRecord.what.entity.DOC_NUM}") >>
+                csvLogger.logFailure(auditRecord, err) >> List.empty[(Invoice, AuditId)].pure
             }, List.apply(_).pure)
       }.map(_.flatten)
     }
 
     // use semaphore here to control the number of parallel threads being used to make intuit REST calls.
-    auditRecordsList.safeParTraverse(3) {
-      transform
-    }.map(_.flatten)
+    if (auditRecordsList.isEmpty)
+      List.empty[(Invoice, AuditId)].pure
+    else
+      auditRecordsList.safeParTraverse(3) {
+        transform
+      }.map(_.flatten)
   }
 
   override protected def load(invoices: List[(Invoice, AuditId)]): F[Unit] = {
@@ -133,23 +133,13 @@ private class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
     def loop(offset: AuditRequestOffset, pageInfo: Option[PageInfo]): F[Option[PageInfo]] = {
       //loop if its the first time or there is still more to fetch
       logger.info("PageInfo: " + pageInfo.toString) >> {
-        pageInfo match {
-          case None =>
-            run(offset).flatMap {
-              case p@PageInfo(totalLogs, startIndex, _) =>
-                if (startIndex < totalLogs)
-                  loop(AuditRequestOffset(startIndex), p.some)
-                else Option.empty[PageInfo].pure
-            }
-
-          case Some(_) =>
-            run(offset).flatMap {
-
-              case p@PageInfo(totalLogs, startIndex, _) =>
-                if (startIndex < totalLogs)
-                  loop(AuditRequestOffset(startIndex + config.batchSize.value), p.some)
-                else Option.empty[PageInfo].pure
-            }
+        run(offset).flatMap {
+          case p@PageInfo(totalLogs, startIndex, size) =>
+            // Calculate the next offset based on the current batch size
+            val nextIndex = startIndex + size
+            // Continue looping if there are more records to fetch
+            if (nextIndex < totalLogs) loop(AuditRequestOffset(nextIndex), p.some)
+            else Option.empty[PageInfo].pure
         }
       }
     }
@@ -218,8 +208,9 @@ private class InvoiceCsvFileInterpreter[F[_] : Async : Parallel](path: Path,
                                                                  auditRecordService: AuditRecordService[F],
                                                                  taxCodeService: TaxCodeService[F],
                                                                  taxRateService: TaxRateService[F],
-                                                                 csvLogger: InvoiceCsvLogger[F])
-  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger) {
+                                                                 csvLogger: InvoiceCsvLogger[F],
+                                                                 invoiceTransactionDateRange: Option[DateRange])
+  extends DateRangeInterpreter[F](config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger, invoiceTransactionDateRange) {
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] = {
     for {
       lines <- ParseInvoiceCsv(path)
@@ -277,7 +268,8 @@ object InvoiceETL {
                                                  taxCodeService: TaxCodeService[F],
                                                  taxRateService: TaxRateService[F],
                                                  auditRecordService: AuditRecordService[F],
-                                                 csvLogger: InvoiceCsvLogger[F]
+                                                 csvLogger: InvoiceCsvLogger[F],
+                                                 invoiceTransactionDateRange: Option[DateRange]
                                                 ): InvoiceETL[F] =
-    new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger)
+    new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger, invoiceTransactionDateRange)
 }

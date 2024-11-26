@@ -87,7 +87,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
   it should "return an IntuitResponseError when there is an XML error response" in {
     val itemId: ItemId = ItemId("322")
-    val itemUrl: Uri = config.queryUrl.withParams("query" -> s"select * from Item where Id in ('${itemId.value}')")
+    val itemUrl: Uri = config.queryUrl.withParams("query" -> s"select * from Item where Id in ('${itemId.value}') and Active = true")
     val pathSegment = itemUrl.pathSegments.toString
 
     val badXmlResponse =
@@ -154,7 +154,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
     val wiremockScenario = "Query Active Items"
     wireMockServer.stubFor(
         WireMock.get(urlPathEqualTo("/query"))
-          .withQueryParam("query", equalTo("select * from Item where Id in ('320','217')"))
+          .withQueryParam("query", equalTo("select * from Item where Id in ('320','217') and Active = true"))
           .inScenario(wiremockScenario)
           .whenScenarioStateIs("Started")
           .willReturn(okJson(singleItemJson)))
@@ -163,7 +163,7 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
     info("and return an inactive item")
     wireMockServer.stubFor(
         WireMock.get(urlPathEqualTo("/query"))
-          .withQueryParam("query", equalTo("select * from Item where Id in ('217') and Active = 'false'"))
+          .withQueryParam("query", equalTo("select * from Item where Id in ('217') and Active = false"))
           .inScenario(wiremockScenario)
           .whenScenarioStateIs("Active Items Done")
           .willReturn(okJson(singleItemJson.replace(""""Id": "320"""", """"Id": "217""""))))
@@ -179,8 +179,13 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
     val cfg = Config.load().value
     val itemService = ItemService[IO](cfg)
 
-    itemService.get(List(ItemId("320"), ItemId("326"), ItemId("354"))).asserting { r =>
-      r.QueryResponse.Item.size shouldBe 3
+    {
+      for {
+        r1 <- itemService.get(List(ItemId("320"), ItemId("326"), ItemId("354")))
+        r2 <- itemService.get(List(ItemId("326")))
+      } yield (r1.QueryResponse.Item ++ r2.QueryResponse.Item).distinct
+    }.asserting { r =>
+      r.size shouldBe 3
     }
   }
 }

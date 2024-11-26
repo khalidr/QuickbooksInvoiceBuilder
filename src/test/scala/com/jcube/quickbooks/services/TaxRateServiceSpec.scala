@@ -3,7 +3,7 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{equalTo, okJson, urlPathEqualTo}
-import com.jcube.quickbooks.model.TaxRateId
+import com.jcube.quickbooks.model.{Config, TaxRateId}
 import com.jcube.quickbooks.services.TaxRateServiceSpec.jsonResponse
 import io.circe.literal.JsonStringContext
 
@@ -19,6 +19,21 @@ class TaxRateServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     TaxRateService[IO](config).get(ids: _*).asserting { result =>
       result.size shouldBe 2
+    }
+  }
+
+  it should "get a real taxRate" ignore {
+    val cfg = Config.load().value
+
+    val service = TaxRateService[IO](cfg)
+
+    {
+      for {
+        r1 <- service.get(List("2", "3", "4").map(TaxRateId.apply): _*)
+        r2 <- service.get(List("2", "3", "4").map(TaxRateId.apply): _*)
+      } yield r1
+    }.asserting {
+      _.size shouldBe 3
     }
   }
 }

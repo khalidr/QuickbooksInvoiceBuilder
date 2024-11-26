@@ -1,7 +1,8 @@
 package com.jcube.quickbooks.services
 
+import cats.MonadThrow
 import cats.effect.Async
-import cats.implicits.toFlatMapOps
+import cats.implicits.{catsSyntaxApplicativeId, toFlatMapOps, toFunctorOps}
 import com.github.blemale.scaffeine.Cache
 
 object caching {
@@ -19,4 +20,26 @@ object caching {
           }
         }
     }
+
+  def cacheAwareGet[M[_] : MonadThrow, T, ID](ids: List[ID], cache: Cache[ID, T], getFn: List[ID] => M[List[T]], idFn: T => ID): M[List[T]] = {
+    if (ids.isEmpty)
+      List.empty[T].pure[M]
+    else {
+      val distinctTaxRateIds = ids.distinct
+      val foundInCache = cache.getAllPresent(distinctTaxRateIds).values.toList
+      val notFoundInCache = distinctTaxRateIds diff foundInCache.map(idFn)
+
+      if (notFoundInCache.nonEmpty) {
+        getFn(notFoundInCache)
+          .map { resp =>
+            resp.foreach { tr =>
+              cache.put(idFn(tr), tr)
+            }
+            resp
+          }
+      }
+      else
+        foundInCache.pure
+    }
+  }
 }

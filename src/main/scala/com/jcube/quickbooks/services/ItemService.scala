@@ -31,13 +31,17 @@ object ItemService {
       val notInCache = distinctIds.diff(foundInCache.map(_.Id))
 
       if (notInCache.nonEmpty) {
-        val url = config.queryUrl.withParams("query" -> itemsQuery(notInCache, active = true))
+        val activeItemsQuery = itemsQuery(notInCache, active = true)
+        val url = config.queryUrl.withParams("query" -> activeItemsQuery)
 
         for {
           activeItemsResponse <- get[ItemsResponse](url)
-          returnedIds = activeItemsResponse.QueryResponse.Item.map(_.Id)
-          notActiveIds = notInCache diff returnedIds
-          nonActiveItemsResponse <-  if(notActiveIds.nonEmpty) get[ItemsResponse](url.withParams("query" -> itemsQuery(notActiveIds, active = false))).map(_.some) else Option.empty.pure
+          activeItemIds = activeItemsResponse.QueryResponse.Item.map(_.Id)
+          notActiveIds = notInCache diff activeItemIds
+          nonActiveItemsResponse <-  if(notActiveIds.nonEmpty) {
+            val nonActiveItemsQuery = itemsQuery(notActiveIds, active = false)
+            get[ItemsResponse](url.withParams("query" -> nonActiveItemsQuery)).map(_.some)
+          } else Option.empty.pure
         } yield {
           val nonActiveItems = nonActiveItemsResponse.toList.flatMap(_.QueryResponse.Item)
           (activeItemsResponse.QueryResponse.Item ++ nonActiveItems).foreach { item =>
@@ -50,6 +54,7 @@ object ItemService {
         ItemsResponse(QueryResponse = ItemsResponse.QueryResponse(foundInCache)).pure
       }
     }
+
     override def update(item: Item): F[ItemResponse] =
       post[Item, ItemResponse](item, cfg.itemUri)
         .flatTap { response =>
@@ -58,7 +63,7 @@ object ItemService {
   }
 
   def itemsQuery(ids: List[ItemId], active: Boolean): String =
-    s"select * from Item where Id in (${ids.map(id => s"'${id.value}'").mkString(",")})${if (!active) " and Active = 'false'" else ""}"
+    s"select * from Item where Id in (${ids.map(id => s"'${id.value}'").mkString(",")}) and Active = $active"
 
 }
 

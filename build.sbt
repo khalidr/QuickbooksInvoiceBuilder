@@ -66,6 +66,7 @@ libraryDependencies ++= {
     "org.scalatest" %% "scalatest" % scalaTest % Test,
     "org.typelevel" %% "cats-effect-testing-scalatest" % catsEffectTest % Test,
     "org.wiremock" % "wiremock" % wireMock % Test,
-    "org.mockito" %% "mockito-scala" % mockito % Test
+    "org.mockito" %% "mockito-scala" % mockito % Test,
+    "org.mockito" %% "mockito-scala-cats" % mockito % Test,
   )
 }

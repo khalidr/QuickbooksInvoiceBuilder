@@ -44,7 +44,8 @@ abstract class RestService[F[_] : Async] {
   //.header("intuit-company-id", "0000000000")
 
   private def isWorthRetrying(error: Throwable): F[Boolean] = error match {
-    case i: IntuitResponseError if i.status.isServerError => true.pure
+    //Unexpected critical error. (-20995)
+    case i: IntuitResponseError if i.status.isServerError || (i.status.isClientError && i.errors.contains("Unexpected critical error. (-20995)")) => true.pure
     case _: SttpClientException => true.pure
     case _: ConnectException => true.pure
     case _ => false.pure
@@ -120,12 +121,12 @@ abstract class RestService[F[_] : Async] {
                     }
 
                     errorMessagesOrError match {
-                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, None, e.some, responseBody.some).raiseError
+                      case Left(e) => IntuitResponseError(url, statusCode, e.getMessage(), time = None, request.map(_.noSpaces), e.some, responseBody.some).raiseError
                       case Right(v) =>
-                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, None, None, responseBody.some).raiseError
+                        IntuitResponseError(url, statusCode, v.flatten.toString(), time = None, request.map(_.noSpaces), None, responseBody.some).raiseError
                     }
                   })
-            case _ => IntuitResponseError(url, statusCode, responseBody, None, None, None, responseBody.some).raiseError
+            case _ => IntuitResponseError(url, statusCode, responseBody, None, request.map(_.noSpaces), None, responseBody.some).raiseError
           }
     }
   }

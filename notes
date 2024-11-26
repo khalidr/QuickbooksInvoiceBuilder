@@ -105,3 +105,23 @@ Should I see if there is an existing invoice with that docNumber, and if it was 
 and recreate it?
 - identify it as nexodus because the service always seems to be "Service Fee"
 
+-------------------------------------------------------
+11/19/2024
+
+1. Restore the invoices by years. Do we need to complete 2016 - 2017 since the last restoral was limited to 100?
+2. Restore the entire year rather than batches.
+3. Add a mechanism that will identify which nexodus invoices need to be kept vs which ones can be ingnored.  This is done by
+set difference between restored and nexodus created during that time.
+  a. Update nexodus invoices that are to be used (ie. could not be restored) with "R:" in the DocNumber
+
+4. Apply unapplied payments to the restored invoices.
+5. We need to consolidate/merge the duplicate customers. Manual step.
+6. We can delete unused Nexodus invoice and payments. These can be identitified if the docNumber was restored.(last step)
+
+
+Question:
+ - we have duplicate payments right now: 1 from nexodus and one from the existing payment.
+--------------
+we may be able to link payments back with invoices using the original invoice id and find it in the payments audit log
+- we need to take a backup of all payments and invoices created during that time period
+- create another user that has restricted privaleges

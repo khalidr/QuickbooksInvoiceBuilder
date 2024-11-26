@@ -8,7 +8,7 @@ import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.DetailType.Other
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{DetailType, Invoice, InvoiceResponse, Line}
-import com.jcube.quickbooks.services.InvoiceServiceSpec.invoiceResponseJson
+import com.jcube.quickbooks.services.InvoiceServiceSpec.{invoiceResponseJson, j}
 import io.circe.literal._
 import io.circe.syntax.EncoderOps
 
@@ -71,11 +71,12 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
             }
         """
 
-    x.as[Line].toOption should not be empty
+    j.as[Invoice].toOption should not be empty
   }
 }
 
 object InvoiceServiceSpec {
+  val j = json"""{"Id":null,"DocNumber":"R:1858","Line":[{"LineNum":1,"Description":null,"Amount":150.0,"DetailType":"SalesItemLineDetail","SalesItemLineDetail":{"ItemRef":{"value":"296","name":"Ctrl Rm B Hrly"},"UnitPrice":50.0,"Qty":3.0,"ItemAccountRef":{"value":"Room Services Sales","name":"139"},"DiscountAmt":null}}],"TxnTaxDetail":{"TaxLine":[]},"CustomerRef":{"value":"808","name":null},"DueDate":"2017-12-06","BillEmail":null,"TxnDate":"2017-12-06"}"""
   val invoiceResponseJson =
     json"""
 {      "Invoice":{
