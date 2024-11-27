@@ -57,6 +57,8 @@ class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
                                                    ) extends InvoiceETL[F] {
   protected val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
+  private val invLogger = Slf4jLogger.getLoggerFromName("com.jcube.quickbooks.services.invoices.json")
+
   private val toInvoiceFn: AuditRecord => F[Invoice] =
     new AuditToInvoiceMapper[F](accountService, itemService, taxCodeService, taxRateService, RestoredItemsCsvLogger.create[F]()).map(_)
 
@@ -109,7 +111,8 @@ class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
     csvLogger
       .log(CustomerId
         .fromCustomerRef(invoiceAndAuditId._1.CustomerRef), invoiceAndAuditId._2, invoiceAndAuditId._1.DocNumber, invoiceAndAuditId._1.Id.getOrElse(InvoiceId("invoiceId"))) >>
-      logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.noSpaces) >>
+      //logger.debug("Loading invoice: \n" + invoiceAndAuditId._1.asJson.noSpaces) >>
+      invLogger.debug(invoiceAndAuditId._1.asJson.noSpaces) >>
       ().pure
   }
 
@@ -132,16 +135,14 @@ class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
 
     def loop(offset: AuditRequestOffset, pageInfo: Option[PageInfo]): F[Option[PageInfo]] = {
       //loop if its the first time or there is still more to fetch
-      logger.info(pageInfo.map(p => s"fetching page ${p.toString}").getOrElse("")) >> {
-        run(offset).flatMap {
-          case p@PageInfo(totalLogs, startIndex, size) =>
-            // Calculate the next offset based on the current batch size
-            val nextIndex = startIndex + size
-            // Continue looping if there are more records to fetch
-            if (nextIndex < totalLogs) loop(AuditRequestOffset(nextIndex), p.some)
-            else
-              logger.debug(s"Done fetching. Total logs nextIndex $nextIndex exceeds total logs $totalLogs") >> Option.empty[PageInfo].pure
-        }
+      run(offset).flatMap {
+        case p@PageInfo(totalLogs, startIndex, size) =>
+          // Calculate the next offset based on the current batch size
+          val nextIndex = startIndex + size
+          // Continue looping if there are more records to fetch
+          if (nextIndex < totalLogs) loop(AuditRequestOffset(nextIndex), p.some)
+          else
+            logger.debug(s"Done fetching. Total logs nextIndex $nextIndex exceeds total logs $totalLogs") >> Option.empty[PageInfo].pure
       }
     }
 

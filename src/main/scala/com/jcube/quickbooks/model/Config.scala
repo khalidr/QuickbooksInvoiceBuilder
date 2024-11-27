@@ -37,7 +37,6 @@ object Config {
 
   def load(): Either[AppError, Config] = load(ConfigFactory.load())
   def load(typeSafeConfig: TypeSafeConfig): Either[AppError, Config] = {
-    val range = DateRange(ZonedDateTime.parse("2024-05-03T04:00:00.000Z"), ZonedDateTime.parse("2024-05-04T16:00:00.000Z"))
     lazy val auth: Auth = Auth(typeSafeConfig.getString("app.authorization"))
     lazy val cookie: Cookie = {
       val source = Source.fromResource(typeSafeConfig.getString("app.cookieFile"))
@@ -57,8 +56,10 @@ object Config {
       batchUrl <- Uri.parse(typeSafeConfig.getString("app.online.batchUrl"))
       queryUrl <- Uri.parse(typeSafeConfig.getString("app.online.queryUrl"))
       batchSize <- Either.catchNonFatal(typeSafeConfig.getInt("app.audit.batchSize")).leftMap(_.getMessage)
+      fromDate <- Either.catchNonFatal(ZonedDateTime.parse(typeSafeConfig.getString("app.recoverDateRange.from"))).leftMap(_.getMessage)
+      toDate <- Either.catchNonFatal(ZonedDateTime.parse(typeSafeConfig.getString("app.recoverDateRange.to"))).leftMap(_.getMessage)
     } yield {
-      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, BatchSize(batchSize), range)
+      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, BatchSize(batchSize), DateRange(fromDate, toDate))
     }
 
     errorOr.leftMap(LoadError)

@@ -41,6 +41,10 @@ trait WireMockSupport extends BeforeAndAfterAll with EitherValues with ScalaFutu
          |    batchUrl = "$wiremockBaseUrl/batch"
          |    queryUrl = "$wiremockBaseUrl/query"
          |  }
+         |  recoverDateRange {
+         |    from = "2024-05-03T00:00:00.000Z"
+         |    to = "2024-05-04T18:00:00.000Z"
+         |  }
          |}
          |
          |""".stripMargin

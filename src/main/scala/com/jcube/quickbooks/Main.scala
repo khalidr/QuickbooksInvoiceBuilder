@@ -4,6 +4,7 @@ import cats.effect.std.Semaphore
 import cats.effect.{IO, IOApp}
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toTraverseOps}
 import cats.syntax.either._
+import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
@@ -16,6 +17,7 @@ import io.circe.parser
 import io.circe.syntax.EncoderOps
 
 import java.nio.file.Paths
+import java.time.{LocalDate, Month, ZoneOffset}
 import scala.io.Source
 import scala.sys.exit
 import scala.util.Using
@@ -24,7 +26,7 @@ import scala.util.Using
 object Main extends IOApp.Simple {
 
   private val includeInvoiceDates = None //DateRange(LocalDate.of(2014,Month.JANUARY, 1).atStartOfDay(ZoneOffset.UTC),  LocalDate.of(2014, Month.DECEMBER, 31).atStartOfDay(ZoneOffset.UTC)).some // 0
-  //private val includeInvoiceDates = DateRange(LocalDate.of(2016, Month.JANUARY, 1).atStartOfDay(ZoneOffset.UTC), LocalDate.of(2016, Month.DECEMBER, 31).atStartOfDay(ZoneOffset.UTC)).some
+  //private val includeInvoiceDates = DateRange(LocalDate.of(2016, Month.JANUARY, 1).atStartOfDay(ZoneOffset.UTC), LocalDate.of(2017, Month.DECEMBER, 31).atStartOfDay(ZoneOffset.UTC)).some
 
   override def run: IO[Unit] =
     for {

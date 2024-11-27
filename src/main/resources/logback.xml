@@ -18,6 +18,17 @@
         </encoder>
     </appender>
 
+    <appender name="InvoiceJson" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/invoice-json.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/invoice-json-%d{yyyy-MM-dd}.log</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
     <appender name="InvoiceIdsCSV" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>logs/invoices.csv</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
@@ -70,8 +81,13 @@
     <logger name="com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="InvoiceAndPaymentsCSV" />
     </logger>
+
     <logger name="com.jcube.quickbooks.reporting.InvoiceCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="InvoiceIdsCSV" />
+    </logger>
+
+    <logger name="com.jcube.quickbooks.services.invoices.json" level="DEBUG" additivity="false">
+        <appender-ref ref="InvoiceJson" />
     </logger>
 
     <logger name="com.jcube.quickbooks.reporting.RestoredItemsCsvLogger" level="DEBUG" additivity="false">
