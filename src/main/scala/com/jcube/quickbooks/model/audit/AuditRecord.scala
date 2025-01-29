@@ -133,7 +133,7 @@ case class Transaction(
                         //                        tagIds: List[String],
                         //                        shippingInfo: Map[String, String],
                         //                        externalTransactionReferences: List[ExternalTransactionReference],
-                        `type`: String,
+                        `type`: Option[TransactionType],
                         //                        isModifiedInClosedPeriod: Boolean,
                         //                        balance: Double,
                         //                        purchaseOrderInfo: Map[String, String],
@@ -324,16 +324,20 @@ object RateType extends Enum[RateType] with CirceEnum[RateType] {
 //  override def values: IndexedSeq[ItemRateType] = findValues
 //}
 
-//sealed trait TransactionType extends EnumEntry
-//
-//object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionType] {
-//
-//  case object INVOICE extends TransactionType
-//
-//  case object RECEIVED_PAYMENT extends TransactionType
-//
-//  override def values: IndexedSeq[TransactionType] = findValues
-//}
+sealed trait TransactionType extends EnumEntry
+
+object TransactionType extends Enum[TransactionType] with CirceEnum[TransactionType] {
+
+  case object INVOICE extends TransactionType
+
+  case object RECEIVED_PAYMENT extends TransactionType
+
+  case class Other(value: String) extends TransactionType
+
+  override def values: IndexedSeq[TransactionType] = findValues
+
+  override implicit val circeDecoder: Decoder[TransactionType] = safeEnumCirceDecoder(TransactionType, Other.apply)
+}
 
 //sealed trait AccountsReceivablePaidState extends EnumEntry
 //

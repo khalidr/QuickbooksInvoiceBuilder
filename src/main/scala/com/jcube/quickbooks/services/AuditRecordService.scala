@@ -6,6 +6,7 @@ import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeId, cats
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
+import com.jcube.quickbooks.model.audit.TransactionType.INVOICE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditIds, AuditRecords, AuditRequest, PageInfo}
 import com.jcube.quickbooks.reporting.InvoiceCsvLogger
@@ -47,7 +48,7 @@ object AuditRecordService {
               auditRecords
                 .logs
                 .filter(log =>
-                  !log.what.eventType.contains(DELETE) && log.what.entity.TRANSACTION.nonEmpty
+                  !log.what.eventType.contains(DELETE) && log.what.entity.TRANSACTION.nonEmpty && log.what.entity.TRANSACTION.flatMap(_.`type`).forall(_ == INVOICE)
                 )
             )
         }

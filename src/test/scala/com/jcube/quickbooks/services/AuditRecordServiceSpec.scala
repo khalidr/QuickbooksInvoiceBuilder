@@ -8,8 +8,9 @@ import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset.Zero
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest}
+import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest, TransactionType}
 import com.jcube.quickbooks.reporting.InvoiceCsvLogger
+import com.jcube.quickbooks.services.AuditRecordServiceSpec.responseJson
 import com.jcube.quickbooks.services.Resources.{deletedSingleAuditJson, singleAuditJson}
 import io.circe.literal.JsonStringContext
 import io.circe.syntax.EncoderOps
@@ -48,6 +49,34 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }
   }
 
+  it should "only fetch invoices" in {
+    val dateRange = DateRange(ZonedDateTime.parse("2023-05-03T04:00:00.000Z"), ZonedDateTime.parse("2023-05-05T03:59:59.000Z"))
+
+    val cfg = config.copy(dateRange = dateRange)
+
+    wireMockServer.stubFor(
+      WireMock.post(urlEqualTo("/"))
+        .withRequestBody(equalToJson(AuditRequest.forRange(cfg, dateRange, AuditRequestOffset(0), DELETE).asJson.noSpaces))
+        .willReturn(okJson(deletedSingleAuditJson)))
+
+    wireMockServer.stubFor(
+      WireMock.post(urlEqualTo("/"))
+        .withRequestBody(containing("32371"))
+        .willReturn(okJson(responseJson.noSpaces)))
+    val logger = mock[InvoiceCsvLogger[IO]]
+
+    val service = AuditRecordService[IO](cfg, logger)
+
+    {
+      for {
+        ids <- service.getDeletedRecordIds(offset = Zero)
+        record <- service.getDeletedRecord(ids.auditIds.head, dateRange.upperBound)
+      } yield record
+    }.asserting { maybeRecord =>
+      maybeRecord.value.logs.flatMap(_.what.entity.TRANSACTION.flatMap(_.`type`)).distinct should (be (List(TransactionType.INVOICE)) or be (empty))
+    }
+  }
+
   it should "fetch a real deleted invoice" ignore {
     val cfg = Config.load().value
     val logger = mock[InvoiceCsvLogger[IO]]
@@ -58,8 +87,13 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
   }
 
   it should "parse an AuditLog response" in {
-    val responseJson =
-      json"""
+    responseJson.as[AuditRecords].value.pageInfo.totalLogs shouldBe 5
+  }
+}
+
+object AuditRecordServiceSpec {
+  val responseJson =
+    json"""
       {
   "logs": [
     {
@@ -763,7 +797,221 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
         "userId": "1388881510",
         "accountant": "{}"
       }
-    }
+    },
+    {
+            "what": {
+                "defaultEventDescription": "",
+                "entity": {
+                    "AGENT_ID": "1332518575",
+                    "TX_TYPE_ID": "7",
+                    "LIST_TYPE_ID": "7",
+                    "USER_ID": "1388896660",
+                    "TX_AMOUNT": "0E-7",
+                    "TRANSACTION": {
+                        "date": "2024-04-12",
+                        "homeAmount": 0.0,
+                        "homeCostAmount": 0.0,
+                        "metadata": {
+                            "auditId": "14293481",
+                            "createdByUserId": "1388896660",
+                            "monolithTransactionChunked": false,
+                            "auditDateTime": "2024-04-12T17:01:28",
+                            "created": "2024-04-13T00:01:28.552Z",
+                            "modifiedByAppId": "3821321876121796053",
+                            "modified": "2024-04-13T00:01:28.552Z",
+                            "clusterId": 25,
+                            "createdByAppId": "3821321876121796053",
+                            "modifiedByUserId": "1388896660",
+                            "csn": "92551791"
+                        },
+                        "addresses": [],
+                        "customFields": [],
+                        "tagIds": [],
+                        "shippingInfo": {},
+                        "externalTransactionReferences": [],
+                        "type": "RECEIVED_PAYMENT",
+                        "isModifiedInClosedPeriod": false,
+                        "balance": 0.0,
+                        "referenceNumber": "1427757723",
+                        "paymentMethodId": "21",
+                        "purchaseOrderInfo": {},
+                        "journalEntryInfo": {
+                            "isAdjusting": false
+                        },
+                        "currency": {
+                            "currencyType": "USD",
+                            "exchangeRate": {
+                                "type": "ABSOLUTE",
+                                "value": 1.0
+                            }
+                        },
+                        "estimateInfo": {},
+                        "voided": false,
+                        "links": {
+                            "paymentLinks": [
+                                {
+                                    "amount": 180.0,
+                                    "linkId": "1315243",
+                                    "linkType": "AR",
+                                    "id": "1315243-CHARGE",
+                                    "transactionId": "26350",
+                                    "transactionSequence": 0,
+                                    "createDateTime": "2024-04-12T17:01:28",
+                                    "sourceColumn": "CHARGE"
+                                },
+                                {
+                                    "amount": 180.0,
+                                    "linkId": "1315243",
+                                    "linkType": "AR",
+                                    "id": "1315243-CREDIT",
+                                    "transactionId": "26346",
+                                    "transactionSequence": 0,
+                                    "createDateTime": "2024-04-12T17:01:28",
+                                    "sourceColumn": "CREDIT"
+                                }
+                            ],
+                            "headerLinks": []
+                        },
+                        "id": "26351",
+                        "sourceEntityVersion": 0,
+                        "lines": [
+                            {
+                                "homeAmount": 0.0,
+                                "deferred": false,
+                                "homeCostAmount": 0.0,
+                                "isModifiedInClosedPeriod": false,
+                                "remainingAmount": 0.0,
+                                "customExtensionValues": [],
+                                "referenceNumber": "1427757723",
+                                "paymentMethodId": "21",
+                                "otherAccountId": "82",
+                                "customerId": "1833",
+                                "inclusiveAmount": 0.0,
+                                "currency": {
+                                    "currencyType": "USD",
+                                    "exchangeRate": {
+                                        "type": "ABSOLUTE",
+                                        "value": 1.0
+                                    }
+                                },
+                                "id": "0",
+                                "subTotalAmount": 0.0,
+                                "amount": 0.0,
+                                "netAmount": 0.0,
+                                "costAmount": 0.0,
+                                "transactionId": "26351",
+                                "specialTaxOpenBalance": 0.0,
+                                "sequence": 0,
+                                "lineOrder": 0,
+                                "userEnteredAmount": 0.0,
+                                "userEnteredHomeAmount": 0.0,
+                                "isInventoryCostingLine": false,
+                                "taxOverrideDeltaAmount": 0.0,
+                                "lastModified": "2024-04-13T00:01:28.08932Z",
+                                "taxAmount": 0.0,
+                                "isForexGainLossLine": false,
+                                "openBalance": 0.0
+                            },
+                            {
+                                "homeAmount": 0.0,
+                                "deferred": false,
+                                "homeCostAmount": 0.0,
+                                "isModifiedInClosedPeriod": false,
+                                "remainingAmount": 0.0,
+                                "customExtensionValues": [],
+                                "paidDate": "2024-04-12",
+                                "paymentMethodId": "21",
+                                "customerId": "1833",
+                                "inclusiveAmount": 0.0,
+                                "currency": {
+                                    "currencyType": "USD",
+                                    "exchangeRate": {
+                                        "type": "ABSOLUTE",
+                                        "value": 1.0
+                                    }
+                                },
+                                "id": "1",
+                                "subTotalAmount": 0.0,
+                                "amount": 0.0,
+                                "netAmount": 0.0,
+                                "costAmount": 0.0,
+                                "accountReceivablePaidState": "HAS_BEEN",
+                                "transactionId": "26351",
+                                "specialTaxOpenBalance": 0.0,
+                                "sequence": 1,
+                                "accountId": "82",
+                                "lineOrder": 1,
+                                "isInventoryCostingLine": false,
+                                "taxOverrideDeltaAmount": 0.0,
+                                "lastModified": "2024-04-13T00:01:28.08932Z",
+                                "taxAmount": 0.0,
+                                "isForexGainLossLine": false,
+                                "openBalance": 0.0
+                            }
+                        ],
+                        "merchantAccountServiceInfo": {
+                            "amount": 0.0
+                        },
+                        "amount": 0.0,
+                        "deliveryInfo": {},
+                        "contactId": "1833",
+                        "netAmount": 0.0,
+                        "approval": {},
+                        "active": true,
+                        "costAmount": 0.0,
+                        "nonPostingTransactionInfo": {},
+                        "version": 0,
+                        "accountReceivablePaidState": "HAS_BEEN",
+                        "companyId": "0000000000",
+                        "customFieldValues": [],
+                        "exceptionFlag": false,
+                        "lastModified": "2024-04-13T00:01:28.08932Z",
+                        "indirectTaxInfo": {
+                            "taxAmount": 0.0
+                        }
+                    },
+                    "ADDITIONAL_INFO": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"rethink\":false,\"accountantName\":\"Dana Kirkland\"}",
+                    "AUDIT_ID": "14293481",
+                    "DOC_NUM": "1427757723",
+                    "CONTEXT_INFORMATION": "{\"intuitTid\":\"1-6619cb57-500baedf2090c02859cfbe8a\",\"locale\":\"US\",\"userAgent\":\"V3DotNetSDK4.0.0.0\",\"remoteAddress\":\"203.0.113.14\",\"span\":null,\"trace\":null,\"originalAssetId\":null,\"originalAssetAlias\":null,\"qboAuditEnabled\":true,\"language\":\"en\"}",
+                    "TX_NAME": "Elena Vargas",
+                    "ACTION_TYPE_ID": "3",
+                    "ELEMENTID": "26351",
+                    "TX_CURRENCY_TYPE": "1",
+                    "TX_DATE": "2024-04-12",
+                    "op_type": "I",
+                    "AUDIT_DATE_TIME": "2024-04-12 17:01:28",
+                    "APP_ASSET_ID": "3821321876121796053",
+                    "LAST_MODIFIED_UTC": "2024-04-13 00:01:28.089000000",
+                    "COMPANY_ID": "0000000000"
+                },
+                "entityType": "audit_info",
+                "eventType": "ADD",
+                "extractedFields": {},
+                "groupEventType": "",
+                "id": "26351",
+                "version": "2",
+                "realmId": "0000000000",
+                "intuitTid": "1-6619cb57-500baedf2090c02859cfbe8a",
+                "isGroup": false,
+                "idempotenceKey": "ef5192e1-2b63-4755-b18e-1d05d365918a",
+                "documentIsComplete": "true",
+                "snapshotVersion": ""
+            },
+            "when": {
+                "createdDate": "2024-04-13T00:01:28.089Z",
+                "updatedDate": "2024-04-13T00:01:28.089Z"
+            },
+            "where": {
+                "deviceId": "",
+                "ipAddress": "",
+                "userAgent": ""
+            },
+            "who": {
+                "userId": "1388896660",
+                "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"
+            }
+        }
   ],
   "pageInfo": {
     "totalLogs": 5,
@@ -772,7 +1020,4 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
   }
 }
           """
-
-    responseJson.as[AuditRecords].value.pageInfo.totalLogs shouldBe 5
-  }
 }

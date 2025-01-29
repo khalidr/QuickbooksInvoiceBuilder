@@ -125,3 +125,16 @@ Question:
 we may be able to link payments back with invoices using the original invoice id and find it in the payments audit log
 - we need to take a backup of all payments and invoices created during that time period
 - create another user that has restricted privaleges
+
+---------------------
+1/17/2025
+- find which customers were affected by nexedus during that period
+
+- is there a way to identify customers that have a balance or credit. (for auditing purposes)
+
+- update the payment linking code to add payments on or after invoice date and if it is equal to the invoice amount, then apply it (use closest payments)
+
+- check for customer 1198, that sequential invoices of same amount and date were not created by restore process (https://qbo.intuit.com/app/customerdetail?nameId=1198)
+ - should the restoral process have restored inv 2536? Was it originally creeated by nexudus?
+
+- why did the process attempt to restore payment number 142775723 (it failed)
