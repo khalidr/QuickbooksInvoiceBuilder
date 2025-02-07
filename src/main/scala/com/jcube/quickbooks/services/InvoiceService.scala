@@ -38,7 +38,7 @@ object InvoiceService {
 
       override def getByDocNumber(docNumber: DocNumber): F[Option[Invoice]] = {
         val url = config.queryUrl.withParams("query" -> s"select * from Invoice where DocNumber = '${docNumber.value}'")
-        get[InvoiceQueryResponse](url).map(_.QueryResponse.Invoice.headOption)
+        get[InvoiceQueryResponse](url).map(_.QueryResponse.flatMap(_.Invoice.flatMap(_.headOption)))
       }
     }
 }

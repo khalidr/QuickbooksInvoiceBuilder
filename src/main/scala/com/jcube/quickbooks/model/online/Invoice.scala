@@ -284,10 +284,10 @@ object InvoiceResponse {
 
 }
 
-case class InvoiceQueryResponse(QueryResponse: QueryResponse)
+case class InvoiceQueryResponse(QueryResponse: Option[QueryResponse])
 
 object InvoiceQueryResponse {
-  case class QueryResponse(Invoice:List[Invoice])
+  case class QueryResponse(Invoice:Option[List[Invoice]])
 
   implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
   implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder

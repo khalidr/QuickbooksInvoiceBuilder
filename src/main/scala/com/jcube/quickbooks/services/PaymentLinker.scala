@@ -44,7 +44,10 @@ class PaymentLinkerInterpreter[F[_] : Async](
       auditRecords <- maybeAuditRecords.map(_.pure).getOrElse(GeneralError(s"Audit Record not found for $auditId").raiseError)
       paymentsToLink <- paymentsProvider(auditRecords.logs)
       payments <- paymentsToLink.map(_.withLinkedInvoice(invoiceId)).sequence
-      _ <- paymentService.update(payments)
+      _ <- {
+        logger.debug(s"Linking payments ${payments.map(_.Id)} to invoice ${invoiceId.value}, auditId ${auditId.value}")
+      }
+      //_ <- paymentService.update(payments)
       _ <- csvLogger.log(auditRecords.logs.headOption.flatMap(_.what.entity.TRANSACTION.map(_.contactId)), invoiceId, auditId, payments.map(_.Id))
     } yield InvoiceIdAndPayment(invoiceId, payments)
 

@@ -2,14 +2,13 @@ package com.jcube.quickbooks
 
 import cats.effect.std.Semaphore
 import cats.effect.{IO, IOApp}
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1}
 import cats.syntax.either._
-import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceIdWithAuditId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
+import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
 import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv}
 import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
@@ -17,11 +16,9 @@ import io.circe.parser
 import io.circe.syntax.EncoderOps
 
 import java.nio.file.Paths
-import java.time.{LocalDate, Month, ZoneOffset}
 import scala.io.Source
 import scala.sys.exit
 import scala.util.Using
-
 
 object Main extends IOApp.Simple {
 
@@ -113,34 +110,29 @@ object LinkPaymentsMain extends IOApp.Simple {
     exit()
   }
 
-  private val invoiceIdsIO: IO[List[InvoiceIdWithAuditId]] =
-    IO.fromEither(Either.catchNonFatal(Using.resource(Source.fromFile(path.toFile)) {
-      _.getLines()
-        .flatMap { line =>
-          //"customer,auditRecord,docNumber,invoice,success,retry,errorMsg,timestamp"
-          val lineArray = line.split(",")
-          val successStr = lineArray(4)
-          val invoiceIdString = lineArray(3)
-          val auditIdString = lineArray(1)
-          val isSuccess = java.lang.Boolean.valueOf(successStr.trim)
-
-          if (isSuccess)
-            Some(InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim)))
-          else
-            None
-
-        }.toList
-    }))
-
   override def run: IO[Unit] =
     for {
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
+      invoiceSvc = InvoiceService[IO](config)
+      reportingLinesWithInvoices = reportLines.filter(_.success)
       invoiceIdWithAuditId <-
-        reportLines.traverse(line =>
-          line.invoiceId.map(InvoiceIdWithAuditId(_, line.auditId).pure[IO])
-            .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId]) // should never happen
-        )
+        Semaphore[IO](4).flatMap { sem =>
+          def fn(line: InvoiceReportLine) =
+            invoiceSvc.getByDocNumber(line.docNumber)
+              .map(_.flatMap(_.Id.map(InvoiceIdWithAuditId(_, line.auditId))))
+              .flatMap(
+                _.map(_.pure[IO])
+                  .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId])) //error should never happen since we are retrieving the invoice by doc number
+
+          reportingLinesWithInvoices.parTraverse { line =>
+            for {
+              _ <- sem.acquire
+              result <- fn(line)
+              _ <- sem.release
+            } yield result
+          }
+        }
       paymentService = PaymentService[IO](config)
       csvLogger = new NoopInvoiceLogger[IO]
       auditService = AuditRecordService[IO](config, csvLogger)
