@@ -24,9 +24,9 @@ object UnappliedPaymentsProvider {
     val paymentQueryKeys = calculateBalanceDeltas(auditRecords)
 
     paymentQueryKeys.traverse { key =>
-      // find payments with the same unapplied amount
+      // find the first payment with the same unapplied amount
       // we need to filter unappiedAmt for since it is not a querable field in the API
-      paymentService.query(key).map(resp => resp.copy(QueryResponse = resp.QueryResponse.map(_.modify(_.Payment).using(_.filter(_.UnappliedAmt.exists(_ == key.unappliedAmount.double))))))
+      paymentService.query(key).map(resp => resp.copy(QueryResponse = resp.QueryResponse.map(_.modify(_.Payment).using(_.find(_.UnappliedAmt.exists(_ == key.unappliedAmount.double)).toList))))
     }.map(_.flatMap(_.QueryResponse.toList.flatMap(_.Payment)))
   }
 
