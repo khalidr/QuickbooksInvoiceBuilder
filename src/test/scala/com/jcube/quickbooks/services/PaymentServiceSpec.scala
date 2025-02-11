@@ -6,10 +6,11 @@ import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo}
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
 import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
-import com.jcube.quickbooks.model.online.{CustomerRef, PaymentQueryKey}
+import com.jcube.quickbooks.model.online.{CustomerRef, PaymentQueryKey, PaymentQueryResponse}
 import com.jcube.quickbooks.services.PaymentServiceSpec.{captureMultipleErrors, paymentResponseStr}
 import io.circe.generic.auto._
 import io.circe.syntax.EncoderOps
+import org.scalatest.OptionValues.convertOptionToValuable
 import sttp.model.{HeaderNames, MediaType, Uri}
 
 import java.time.LocalDate
@@ -48,6 +49,13 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }
   }
 
+  it should "parse an empty response " in {
+    val emptyResponse = """{"QueryResponse":{},"time":"2025-02-10T18:46:16.123-08:00"}"""
+    val paymentResponse = emptyResponse.asJson.as[PaymentQueryResponse].value
+
+    paymentResponse.QueryResponse shouldBe empty
+  }
+
   it should "work" ignore {
     val str = "https://qbonline.api.intuit.com/v3/company/0000000000/payment/38674"
     val uri = Uri.parse(str).value
@@ -60,7 +68,7 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     PaymentService[IO](cfg).query(PaymentQueryKey(UnappliedAmount(90), LocalDate.parse("2021-05-10"), CustomerRef.forId("1183")))
       .asserting { resp =>
-        resp.QueryResponse.Payment should not be empty
+        resp.QueryResponse.value.Payment should not be empty
       }
   }
 

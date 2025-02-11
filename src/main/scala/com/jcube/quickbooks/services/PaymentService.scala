@@ -43,10 +43,9 @@ object PaymentService {
 
     override def query(key: PaymentQueryKey): F[PaymentQueryResponse] = {
       val queryUrl = cfg.queryUrl
-        .withParams("query" -> s"select * from Payment Where CustomerRef='${key.customerRef.value}' and TxnDate = '${key.date.toString}' Order By TxnDate")
+        .withParams("query" -> s"select * from Payment Where CustomerRef='${key.customerRef.value}' and TxnDate >= '${key.date.toString}' Order By TxnDate")
 
       get[PaymentQueryResponse](queryUrl)
-        .map(resp => resp.copy(QueryResponse = resp.QueryResponse.copy(Payment = resp.QueryResponse.Payment.filter(_.UnappliedAmt.exists(_ == key.unappliedAmount.double)))))
     }
 
     override def update(payment: Payment, line: PaymentLine): F[Unit] = {

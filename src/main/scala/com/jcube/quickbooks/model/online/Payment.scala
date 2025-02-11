@@ -87,7 +87,7 @@ object PaymentQueryKey {
   @newtype case class UnappliedAmount(double: Double)
 }
 
-case class PaymentQueryResponse(QueryResponse: QueryResponse, time: ZonedDateTime)
+case class PaymentQueryResponse(QueryResponse: Option[QueryResponse], time: ZonedDateTime)
 
 object PaymentQueryResponse {
   case class QueryResponse(Payment: List[Payment], startPosition: Int, maxResults: Int)

@@ -7,6 +7,7 @@ import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
 import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentQueryKey}
+import com.softwaremill.quicklens.ModifyPimp
 
 import java.time.{ZoneId, ZonedDateTime}
 import scala.annotation.tailrec
@@ -22,9 +23,11 @@ object UnappliedPaymentsProvider {
   def apply[F[_] : Monad](paymentService: PaymentService[F]): UnappliedPaymentsProvider[F] = (auditRecords: List[AuditRecord]) => {
     val paymentQueryKeys = calculateBalanceDeltas(auditRecords)
 
-    paymentQueryKeys.traverse {
-      paymentService.query
-    }.map(_.flatMap(_.QueryResponse.Payment))
+    paymentQueryKeys.traverse { key =>
+      // find payments with the same unapplied amount
+      // we need to filter unappiedAmt for since it is not a querable field in the API
+      paymentService.query(key).map(resp => resp.copy(QueryResponse = resp.QueryResponse.map(_.modify(_.Payment).using(_.filter(_.UnappliedAmt.exists(_ == key.unappliedAmount.double))))))
+    }.map(_.flatMap(_.QueryResponse.toList.flatMap(_.Payment)))
   }
 
   // find the changes in the balance of the audit records

@@ -14,6 +14,8 @@ import com.jcube.quickbooks.services.{AccountService, AuditRecordService, Invoic
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.nio.file.Paths
 import scala.io.Source
@@ -110,20 +112,31 @@ object LinkPaymentsMain extends IOApp.Simple {
     exit()
   }
 
+  println("Run in DryRun mode? (y/n)")
+
+  private val dryRun = scala.io.StdIn.readLine().toLowerCase == "y"
+
+  implicit val logger: Logger[IO] = Slf4jLogger.getLogger[IO]
+
   override def run: IO[Unit] =
     for {
+      _ <- if (dryRun) logger.info("----- RUNNING IN DRY RUN MODE. NOT LINKING PAYMENTS. -----") else IO.unit
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
       reportingLinesWithInvoices = reportLines.filter(_.success)
       invoiceIdWithAuditId <-
         Semaphore[IO](4).flatMap { sem =>
-          def fn(line: InvoiceReportLine) =
+          def fn(line: InvoiceReportLine): IO[InvoiceIdWithAuditId] =
             invoiceSvc.getByDocNumber(line.docNumber)
-              .map(_.flatMap(_.Id.map(InvoiceIdWithAuditId(_, line.auditId))))
+              .map(_.flatMap(_.Id.map(invoiceId => InvoiceIdWithAuditId(invoiceId.some, line.auditId))))
               .flatMap(
                 _.map(_.pure[IO])
-                  .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId])) //error should never happen since we are retrieving the invoice by doc number
+                  .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId]))
+              .recoverWith {
+                case err =>
+                  logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> IO.pure(InvoiceIdWithAuditId(None, line.auditId))
+              }
 
           reportingLinesWithInvoices.parTraverse { line =>
             for {
@@ -137,7 +150,7 @@ object LinkPaymentsMain extends IOApp.Simple {
       csvLogger = new NoopInvoiceLogger[IO]
       auditService = AuditRecordService[IO](config, csvLogger)
       paymentProvider = UnappliedPaymentsProvider(paymentService)
-      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider)
+      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider, dryRun)
       _ <- paymentLinker.linkToInvoices(invoiceIdWithAuditId)
     } yield ()
 }
@@ -167,29 +180,29 @@ object LoadInvoicesFromFile extends IOApp.Simple {
       }
 
       list = invoices.flatMap {
-          case Left(l) =>
-            println(s"Error parsing invoice from file ${l} ")
+        case Left(l) =>
+          println(s"Error parsing invoice from file ${l} ")
+          None
+
+        case Right(r@(_, invoice)) =>
+          if (invoice.TxnDate.exists(date => years.contains(date.getYear))) {
+            /*def fn() = invoiceSvc.create(invoice).flatMap { id =>
+                //InvoiceId("invoiceId").pure[IO].flatMap { id =>
+                csvLogger
+                  .log(CustomerId
+                    .fromCustomerRef(invoice.CustomerRef), auditId, invoice.DocNumber, id)
+              }
+              .recoverWith {
+                case err =>
+                  csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
+              }
+
+            Some(fn _)*/
+            Some(r)
+          }
+          else
             None
-
-          case Right(r@(_, invoice)) =>
-            if (invoice.TxnDate.exists(date => years.contains(date.getYear))) {
-              /*def fn() = invoiceSvc.create(invoice).flatMap { id =>
-                  //InvoiceId("invoiceId").pure[IO].flatMap { id =>
-                  csvLogger
-                    .log(CustomerId
-                      .fromCustomerRef(invoice.CustomerRef), auditId, invoice.DocNumber, id)
-                }
-                .recoverWith {
-                  case err =>
-                    csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
-                }
-
-              Some(fn _)*/
-              Some(r)
-            }
-            else
-              None
-        }
+      }
       sem <- Semaphore[IO](7)
 
       _ <- list.parTraverse { case (auditId, invoice) =>
@@ -203,6 +216,7 @@ object LoadInvoicesFromFile extends IOApp.Simple {
             case err =>
               csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
           }
+
         for {
           _ <- sem.acquire
           result <- fn
