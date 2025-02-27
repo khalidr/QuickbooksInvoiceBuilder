@@ -6,11 +6,11 @@ import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, ca
 import cats.syntax.either._
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.online.{Invoice, InvoiceIdWithAuditId}
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
-import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentMatcherInterpreter, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
@@ -124,18 +124,17 @@ object LinkPaymentsMain extends IOApp.Simple {
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
-      reportingLinesWithInvoices = reportLines.filter(_.success)
-      invoiceIdWithAuditId <-
+      paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
+      reportingLinesWithInvoices = reportLines.distinct.filter(_.success)
+      maybeInvoiceWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
-          def fn(line: InvoiceReportLine): IO[InvoiceIdWithAuditId] =
-            invoiceSvc.getByDocNumber(line.docNumber)
-              .map(_.flatMap(_.Id.map(invoiceId => InvoiceIdWithAuditId(invoiceId.some, line.auditId))))
-              .flatMap(
-                _.map(_.pure[IO])
-                  .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId]))
+          def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
+            invoiceSvc.getByDocNumber(line.docNumber) // need to fetch the invoice by DocNumber since I goofed the initial run and didn't write the newly created invoiceId to the csv
+              .flatMap(_.map(invoice => InvoiceWithAuditId(invoice.some, line.auditId)).map(_.pure[IO])
+                .getOrElse(GeneralError(s"Invoice with docNumber ${line.docNumber.value} and auditId ${line.auditId.value} not found.").raiseError[IO, InvoiceWithAuditId]))
               .recoverWith {
-                case err =>
-                  logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> IO.pure(InvoiceIdWithAuditId(None, line.auditId))
+                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, error = err) >>
+                  IO.pure(InvoiceWithAuditId(None, line.auditId))
               }
 
           reportingLinesWithInvoices.parTraverse { line =>
@@ -149,9 +148,10 @@ object LinkPaymentsMain extends IOApp.Simple {
       paymentService = PaymentService[IO](config)
       csvLogger = new NoopInvoiceLogger[IO]
       auditService = AuditRecordService[IO](config, csvLogger)
-      paymentProvider = UnappliedPaymentsProvider(paymentService)
-      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider, dryRun)
-      _ <- paymentLinker.linkToInvoices(invoiceIdWithAuditId)
+      paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
+      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
+      //_ <- paymentLinker.linkToInvoices(maybeInvoiceWithAuditIds)
+      _ <- paymentLinker.linkPaymentsToInvoices(maybeInvoiceWithAuditIds.flatMap(_.invoice))
     } yield ()
 }
 
@@ -171,7 +171,6 @@ object LoadInvoicesFromFile extends IOApp.Simple {
               .flatMap {
                 _.as[Invoice].map(AuditId(auditId) -> _)
               }.leftMap { e =>
-                println(s"----error on line $idx")
                 e
               }.some
           } else
@@ -226,3 +225,4 @@ object LoadInvoicesFromFile extends IOApp.Simple {
       }
     } yield ()
 }
+

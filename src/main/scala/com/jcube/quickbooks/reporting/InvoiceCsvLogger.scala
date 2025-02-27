@@ -6,7 +6,7 @@ import com.jcube.quickbooks.model.audit.AuditRecord
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
-import com.jcube.quickbooks.reporting.InvoiceCsvLogger.{AuditUrlPrefix, CsvFilePath, CustomerUrlPrefix, Headers, InvoiceUrlPrefix}
+import com.jcube.quickbooks.reporting.InvoiceCsvLogger.{CsvFilePath, Headers}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
@@ -67,10 +67,6 @@ object InvoiceCsvLogger {
     val logger = Slf4jLogger.getLogger
     new DefaultInvoiceCsvLogger(logger)
   }
-
-  val CustomerUrlPrefix = "https://qbo.intuit.com/app/customerdetail?nameId"
-  val AuditUrlPrefix = "https://qbo.intuit.com/app/audithistory?txnId"
-  val InvoiceUrlPrefix = "https://qbo.intuit.com/app/invoice?txnId"
   val Headers = "customer,auditRecord,docNumber,invoice,success,retry,errorMsg,timestamp"
   val CsvFilePath: Path = Paths.get("logs/invoices.csv")
 }

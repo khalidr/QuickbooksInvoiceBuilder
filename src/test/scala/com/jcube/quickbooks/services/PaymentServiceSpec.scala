@@ -3,12 +3,14 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo}
+import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
 import com.jcube.quickbooks.model.online.{CustomerRef, PaymentQueryKey, PaymentQueryResponse}
 import com.jcube.quickbooks.services.PaymentServiceSpec.{captureMultipleErrors, paymentResponseStr}
 import io.circe.generic.auto._
+import io.circe.literal.JsonStringContext
+import io.circe.parser
 import io.circe.syntax.EncoderOps
 import org.scalatest.OptionValues.convertOptionToValuable
 import sttp.model.{HeaderNames, MediaType, Uri}
@@ -50,8 +52,8 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
   }
 
   it should "parse an empty response " in {
-    val emptyResponse = """{"QueryResponse":{},"time":"2025-02-10T18:46:16.123-08:00"}"""
-    val paymentResponse = emptyResponse.asJson.as[PaymentQueryResponse].value
+    val emptyResponse = json"""{"QueryResponse":{},"time":"2025-02-10T18:46:16.123-08:00"}"""
+    val paymentResponse = emptyResponse.as[PaymentQueryResponse].value
 
     paymentResponse.QueryResponse shouldBe empty
   }
@@ -63,10 +65,17 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
     succeed
   }
 
+  it should "parse this json" in {
+    val jsonString = """{"QueryResponse":{"Payment":[{"CustomerRef":{"value":"1922","name":"Harborview Chapel"},"DepositToAccountRef":{"value":"67"},"PaymentMethodRef":{"value":"22"},"PaymentRefNum":"1428053860","TotalAmt":575.00,"UnappliedAmt":0,"ProcessPayment":false,"domain":"QBO","sparse":false,"Id":"33160","SyncToken":"0","MetaData":{"CreateTime":"2024-05-04T02:11:22-07:00","LastUpdatedTime":"2024-05-04T02:11:22-07:00"},"TxnDate":"2023-06-05","CurrencyRef":{"value":"USD","name":"United States Dollar"},"Line":[{"Amount":575.00,"LinkedTxn":[{"TxnId":"33159","TxnType":"Invoice"}],"LineEx":{"any":[{"name":"{http://schema.intuit.com/finance/v3}NameValue","declaredType":"com.intuit.schema.finance.v3.NameValue","scope":"javax.xml.bind.JAXBElement$GlobalScope","value":{"Name":"txnId","Value":"33159"},"nil":false,"globalScope":true,"typeSubstituted":false},{"name":"{http://schema.intuit.com/finance/v3}NameValue","declaredType":"com.intuit.schema.finance.v3.NameValue","scope":"javax.xml.bind.JAXBElement$GlobalScope","value":{"Name":"txnOpenBalance","Value":"575.00"},"nil":false,"globalScope":true,"typeSubstituted":false},{"name":"{http://schema.intuit.com/finance/v3}NameValue","declaredType":"com.intuit.schema.finance.v3.NameValue","scope":"javax.xml.bind.JAXBElement$GlobalScope","value":{"Name":"txnReferenceNumber","Value":"4053"},"nil":false,"globalScope":true,"typeSubstituted":false}]}}]},{"CustomerRef":{"value":"1922","name":"Harborview Chapel"},"DepositToAccountRef":{"value":"67"},"PaymentMethodRef":{"value":"17"},"PaymentRefNum":"Stripe","TotalAmt":575.00,"UnappliedAmt":575.00,"ProcessPayment":false,"domain":"QBO","sparse":false,"Id":"22679","SyncToken":"1","MetaData":{"CreateTime":"2023-06-05T15:42:02-07:00","LastUpdatedTime":"2024-05-03T17:49:38-07:00"},"TxnDate":"2023-06-05","CurrencyRef":{"value":"USD","name":"United States Dollar"},"LinkedTxn":[{"TxnId":"22742","TxnType":"Deposit"}],"Line":[]}],"startPosition":1,"maxResults":2},"time":"2025-02-26T19:44:33.497-08:00"}"""
+    val json = parser.parse(jsonString).value
+    json.as[PaymentQueryResponse] shouldBe a[Right[_,_]]
+    succeed
+  }
+
   it should "query a Payment" ignore {
     val cfg = config.copy(baseUrl = Uri.parse("https://qbonline.api.intuit.com/v3/company/0000000000").value)
 
-    PaymentService[IO](cfg).query(PaymentQueryKey(UnappliedAmount(90), LocalDate.parse("2021-05-10"), CustomerRef.forId("1183")))
+    PaymentService[IO](cfg).query(PaymentQueryKey(LocalDate.parse("2021-05-10"), CustomerRef.forId("1183")))
       .asserting { resp =>
         resp.QueryResponse.value.Payment should not be empty
       }
@@ -87,6 +96,18 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }.asserting { _ =>
       succeed
     }
+  }
+
+  it should "fetch payments by customer" in {
+    val config = Config.load().value
+
+    PaymentService[IO](config).query(LocalDate.of(2017,1,4), CustomerRef.forId("713")).asserting {r =>
+      val payments = r.QueryResponse.toList.flatMap(_.Payment).filter(_.UnappliedAmt.exists(_ > 0))
+      println(payments.flatMap(_.UnappliedAmt.toList).mkString( ",\n"))
+      succeed
+    }
+
+
   }
 }
 

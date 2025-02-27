@@ -3,6 +3,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps}
+import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceQueryResponse, InvoiceResponse}
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
@@ -24,6 +25,8 @@ object InvoiceService {
                          (implicit encoder: Encoder[Invoice], decoder: Decoder[InvoiceResponse]): InvoiceService[F] =
     new RestService[F] with InvoiceService[F] {
       implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
+
+      implicit private val cache: Cache[InvoiceId, InvoiceResponse] = Scaffeine().build[InvoiceId, InvoiceResponse]()
 
       override protected def config: Config = cfg
 

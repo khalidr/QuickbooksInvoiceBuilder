@@ -1,6 +1,6 @@
 ThisBuild / version := "0.1.0-SNAPSHOT"
 
-ThisBuild / scalaVersion := "2.13.14"
+ThisBuild / scalaVersion := "2.13.15"
 name := "QuickbooksInvoiceBuilder"
 
 lazy val root = (project in file("."))
@@ -30,6 +30,7 @@ val Versions = new {
   val quickLens = "1.9.7"
   val catsRetry = "3.1.3"
   val scaffeine = "5.3.0"
+  val parallelCollections = "1.2.0"
 }
 
 scalacOptions ++= Seq("-Ymacro-annotations", "-deprecation", "-feature", "-language:implicitConversions")
@@ -68,5 +69,6 @@ libraryDependencies ++= {
     "org.wiremock" % "wiremock" % wireMock % Test,
     "org.mockito" %% "mockito-scala" % mockito % Test,
     "org.mockito" %% "mockito-scala-cats" % mockito % Test,
+    "org.scala-lang.modules" %% "scala-parallel-collections" % parallelCollections
   )
 }
