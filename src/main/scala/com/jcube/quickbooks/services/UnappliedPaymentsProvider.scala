@@ -2,12 +2,12 @@ package com.jcube.quickbooks.services
 
 import cats.{MonadThrow, Parallel}
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.audit.AuditRecord
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
-import com.jcube.quickbooks.model.online.{Invoice, InvoicesAndPayments, Payment}
+import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, InvoicesAndPayments, Payment}
 import com.jcube.quickbooks.syntax.traversableSyntax
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -121,10 +121,18 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
   override def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoicesAndPayments]] = {
     val invoicesByCustomer = invoices.groupBy(_.CustomerRef)
 
-    val allPayments = invoices.map(invoice => invoice.TxnDate -> invoice.CustomerRef).distinct.safeParTraverse(3) {
-      case(Some(txDate), customerRef) => paymentService.query(txDate, customerRef)
-      case (None, _) => ???
-    }
+    val customerAndEarliestInvoiceDateMap = invoicesByCustomer.map { case (customerRef, invoices) =>
+      val option = invoices.flatMap(_.TxnDate.toList).sorted.headOption
+      customerRef -> option
+    }.toList
+
+    val customerPaymentsMapF =
+      customerAndEarliestInvoiceDateMap.safeParTraverse(3) {
+      case (customerRef, Some(txnDate)) =>
+        paymentService.query(txnDate, customerRef)
+          .map(response => customerRef -> response.QueryResponse.toList.flatMap(_.Payment.filter(payment => payment.UnappliedAmt.exists(_ > 0.0)))).map(_.some)
+      case (_, None) => Option.empty[(CustomerRef, List[Payment])].pure
+    }.map(_.flatten.toMap)
 
 
 /*   invoicesByCustomer.toList.traverse {
@@ -144,33 +152,32 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
         }
     }.map(_.flatten)*/
 
-    invoicesByCustomer.toList.traverse {
-      case (customerRef, invoices) =>
-        val sortedInvoices = invoices.sortBy(_.TxnDate)
-        for {
-          earliestTxDate <- sortedInvoices.headOption.flatMap(_.TxnDate).map(_.pure[F]).getOrElse(GeneralError(s"No TxDate found for invoice ${invoices.headOption.flatMap(_.Id)}").raiseError)
-          paymentsResponse <- paymentService.query(earliestTxDate, customerRef)
-          unappliedPayments = paymentsResponse.QueryResponse.toList.flatMap(_.Payment.filter(payment => payment.UnappliedAmt.exists(_ > 0.0)))
-          invoicesWithFullPayments = matchInvoicesWithPaymentSubsets(unappliedPayments, invoices).filter(_.payments.nonEmpty)
-          _ <- logger.debug(s"${invoicesWithFullPayments.map(x => "subset matching: invoice: " + x.invoice.Id +", balance: "+ x.invoice.Balance +" total payments:"+ x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum).mkString("\n")}")
-          outstandingInvoices = invoicesWithFullPayments.filterNot(_.balancePaidInFull).map(_.invoice)
-          remainingPayments = unappliedPayments.filterNot(invoicesWithFullPayments.flatMap(_.payments).contains)
-          (_, _, usageMap) = applyPayments(payments = remainingPayments, invoices = outstandingInvoices)
-          invoicesWithPartialPayments = usageMap.flatMap { case (invId, payments) =>
-            val invoice = invoices.find(_.Id.exists(_.value == invId))
-            val paymentList = payments.flatMap { case (pid, _) =>
-              unappliedPayments.find(_.Id.value == pid)
+    customerPaymentsMapF.flatMap { unappliedPaymentsMap =>
+      invoicesByCustomer.toList.traverse {
+        case (customerRef, invoices) =>
+          for {
+            unappliedPayments <- unappliedPaymentsMap(customerRef).pure
+            invoicesWithFullPayments = matchInvoicesWithPaymentSubsets(unappliedPayments, invoices).filter(_.payments.nonEmpty)
+            _ <- logger.debug(s"${invoicesWithFullPayments.map(x => "subset matching: invoice: " + x.invoice.Id + ", balance: " + x.invoice.Balance + " total payments:" + x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum).mkString("\n")}")
+            outstandingInvoices = invoicesWithFullPayments.filterNot(_.balancePaidInFull).map(_.invoice)
+            remainingPayments = unappliedPayments.filterNot(invoicesWithFullPayments.flatMap(_.payments).contains)
+            (_, _, usageMap) = applyPayments(payments = remainingPayments, invoices = outstandingInvoices)
+            invoicesWithPartialPayments = usageMap.flatMap { case (invId, payments) =>
+              val invoice = invoices.find(_.Id.exists(_.value == invId))
+              val paymentList = payments.flatMap { case (pid, _) =>
+                unappliedPayments.find(_.Id.value == pid)
+              }
+              invoice.toList.map(InvoicesAndPayments(_, paymentList))
             }
-            invoice.toList.map(InvoicesAndPayments(_, paymentList))
+            _ <- logger.debug(s"Partial payments applied: ${invoicesWithPartialPayments.map(x => s"invoice: ${x.invoice.Id}, balance: ${x.invoice.Balance}, total payments: ${x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum} ")}")
+          } yield {
+
+            invoicesWithFullPayments ++ invoicesWithPartialPayments
           }
-          _ <- logger.debug(s"Partial payments applied: ${invoicesWithPartialPayments.map(x => s"invoice: ${x.invoice.Id}, balance: ${x.invoice.Balance}, total payments: ${x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum} ")}")
-        } yield {
+      }.map(_.flatten)
+    }
 
-          invoicesWithFullPayments ++ invoicesWithPartialPayments
-        }
-    }.map(_.flatten)
   }
-
 
   /**
    * Associates a subset of unapplied payments with each invoice, attempting to find payments

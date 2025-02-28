@@ -89,23 +89,18 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
     invoicesAndPayments.traverse { invoiceAndPayments =>
       csvLogger.log(invoiceAndPayments)
     }.map(_.void)
-  
+
   private def updatePayments(invoicesAndPayments: List[InvoicesAndPayments]): F[Unit] =
     invoicesAndPayments.traverse { case invoiceAndPayments@InvoicesAndPayments(invoice, payments) =>
-
-        payments.safeParTraverse(3) { payment =>
-          //if(invoiceAndPayments.balancePaidInFull) {
-            paymentService.update(payment) >> csvLogger.log(invoiceAndPayments)
-              .recoverWith {
-                case error =>
-                  logger.error(error)(s"Failed to update payment ${payment.Id} for invoice ${invoice.Id.getOrElse("unknown")} during updatePayments.") >>
-                    csvLogger.logFailure(invoiceAndPayments, error)
-                  Applicative[F].unit
-              }
-//          }
-//          else
-//            logger.info(s"Not updating payment ${payment.Id.value} since the invoice balance for ${invoice.Id} was not paid in full.")
-        }.void
+      payments.safeParTraverse(3) { payment =>
+        paymentService.update(payment) >> csvLogger.log(invoiceAndPayments)
+          .recoverWith {
+            case error =>
+              logger.error(error)(s"Failed to update payment ${payment.Id} for invoice ${invoice.Id.getOrElse("unknown")} during updatePayments.") >>
+                csvLogger.logFailure(invoiceAndPayments, error)
+              Applicative[F].unit
+          }
+      }.void
 
     }.map(_.void)
 }
