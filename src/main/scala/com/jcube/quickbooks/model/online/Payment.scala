@@ -16,19 +16,19 @@ import io.estatico.newtype.macros.newtype
 import java.time.{LocalDate, ZonedDateTime}
 
 case class Payment(
-                    //CustomerRef: Option[CustomerRef],
-                    //DepositToAccountRef: Option[AccountRef],
-                    //PaymentRefNum: Option[String],
+                    CustomerRef: Option[CustomerRef],
+                    DepositToAccountRef: Option[AccountRef],
+                    PaymentRefNum: Option[String],
                     TotalAmt: Option[Double],
                     UnappliedAmt: Option[Double],
                     ProcessPayment: Option[Boolean],
                     domain: Option[String],
                     sparse: Option[Boolean],
                     Id: PaymentId,
-                    //SyncToken: Option[String],
+                    SyncToken: Option[String],
                     //MetaData: Option[MetaData],
                     TxnDate: Option[String],
-                    //CurrencyRef: Option[CurrencyRef],
+                    CurrencyRef: Option[CurrencyRef],
                     Line: List[PaymentLine]
                   ) {
   def withLinkedInvoice[F[_] : MonadThrow](invoiceId: InvoiceId): F[Payment] =

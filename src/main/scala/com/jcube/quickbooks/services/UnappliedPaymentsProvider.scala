@@ -7,7 +7,7 @@ import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.audit.AuditRecord
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
-import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, InvoicesAndPayments, Payment}
+import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, InvoiceAndPayments, Payment}
 import com.jcube.quickbooks.syntax.traversableSyntax
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -21,7 +21,7 @@ import scala.annotation.tailrec
 trait UnappliedPaymentsProvider[F[_]] {
   def apply(auditRecords: List[AuditRecord], invoice: Invoice): F[List[Payment]]
 
-  def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoicesAndPayments]]
+  def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoiceAndPayments]]
 }
 
 // todo maybe we can bybass the caluclation of balance deltas and just see if there is an unapplied payment for this outstanding balance
@@ -35,7 +35,7 @@ object UnappliedPaymentsProvider {
   def apply[F[_] : MonadThrow](paymentService: PaymentService[F]): UnappliedPaymentsProvider[F] = new UnappliedPaymentsProvider[F] {
     override def apply(auditRecords: List[AuditRecord], invoice: Invoice): F[List[Payment]] = findUnappliedPayments(auditRecords, paymentService, invoice)
 
-    override def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoicesAndPayments]] = ???
+    override def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoiceAndPayments]] = ???
   }
 
   private def findUnappliedPayments[F[_] : MonadThrow](auditRecords: List[AuditRecord], paymentService: PaymentService[F], invoice: Invoice): F[List[Payment]] = {
@@ -118,7 +118,7 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
 
   override def apply(auditRecords: List[AuditRecord], invoice: Invoice): F[List[Payment]] = UnappliedPaymentsProvider(paymentService).apply(auditRecords, invoice)
 
-  override def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoicesAndPayments]] = {
+  override def retrieveUnappliedPayments(invoices: List[Invoice]): F[List[InvoiceAndPayments]] = {
     val invoicesByCustomer = invoices.groupBy(_.CustomerRef)
 
     val customerAndEarliestInvoiceDateMap = invoicesByCustomer.map { case (customerRef, invoices) =>
@@ -167,7 +167,7 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
               val paymentList = payments.flatMap { case (pid, _) =>
                 unappliedPayments.find(_.Id.value == pid)
               }
-              invoice.toList.map(InvoicesAndPayments(_, paymentList))
+              invoice.toList.map(InvoiceAndPayments(_, paymentList))
             }
             _ <- logger.debug(s"Partial payments applied: ${invoicesWithPartialPayments.map(x => s"invoice: ${x.invoice.Id}, balance: ${x.invoice.Balance}, total payments: ${x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum} ")}")
           } yield {
@@ -194,15 +194,15 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
    *         - Removes the used subset of payments from the remaining unapplied payments.
    *         - Associates the matched payments with the invoice and continues recursively to process the remaining invoices.
    */
-  def matchInvoicesWithPaymentSubsets(unappliedPayments: List[Payment], invoices: List[Invoice]): List[InvoicesAndPayments] = {
+  def matchInvoicesWithPaymentSubsets(unappliedPayments: List[Payment], invoices: List[Invoice]): List[InvoiceAndPayments] = {
     @tailrec
-    def loop(invoices: List[Invoice], remainingPayments: List[Payment], invoicesAndPayments: List[InvoicesAndPayments]): List[InvoicesAndPayments] = {
+    def loop(invoices: List[Invoice], remainingPayments: List[Payment], invoicesAndPayments: List[InvoiceAndPayments]): List[InvoiceAndPayments] = {
       invoices match {
         case Nil => invoicesAndPayments
         case head :: remainingInvoices =>
           val subsetSumPayments = findSubsetSum(remainingPayments, head)
           
-          loop(remainingInvoices, remainingPayments.filterNot(subsetSumPayments.contains), invoicesAndPayments :+ InvoicesAndPayments(head, subsetSumPayments))
+          loop(remainingInvoices, remainingPayments.filterNot(subsetSumPayments.contains), invoicesAndPayments :+ InvoiceAndPayments(head, subsetSumPayments))
       }
     }
 

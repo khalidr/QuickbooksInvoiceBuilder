@@ -147,9 +147,8 @@ object LinkPaymentsMain extends IOApp.Simple {
         }
       paymentService = PaymentService[IO](config)
       csvLogger = new NoopInvoiceLogger[IO]
-      auditService = AuditRecordService[IO](config, csvLogger)
       paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
-      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
+      paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
       //_ <- paymentLinker.linkToInvoices(maybeInvoiceWithAuditIds)
       _ <- paymentLinker.linkPaymentsToInvoices(maybeInvoiceWithAuditIds.flatMap(_.invoice))
     } yield ()
