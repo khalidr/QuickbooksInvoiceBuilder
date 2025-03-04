@@ -3,6 +3,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps}
+import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceQueryResponse, InvoiceResponse}
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
@@ -25,6 +26,8 @@ object InvoiceService {
     new RestService[F] with InvoiceService[F] {
       implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
+      implicit private val cache: Cache[InvoiceId, InvoiceResponse] = Scaffeine().build[InvoiceId, InvoiceResponse]()
+
       override protected def config: Config = cfg
 
       override def create(invoice: Invoice): F[InvoiceId] = {
@@ -38,7 +41,7 @@ object InvoiceService {
 
       override def getByDocNumber(docNumber: DocNumber): F[Option[Invoice]] = {
         val url = config.queryUrl.withParams("query" -> s"select * from Invoice where DocNumber = '${docNumber.value}'")
-        get[InvoiceQueryResponse](url).map(_.QueryResponse.Invoice.headOption)
+        get[InvoiceQueryResponse](url).map(_.QueryResponse.flatMap(_.Invoice.flatMap(_.headOption)))
       }
     }
 }

@@ -10,7 +10,7 @@ import com.jcube.quickbooks.model.online.PaymentQueryKey.UnappliedAmount
 import com.jcube.quickbooks.model.online.PaymentQueryResponse.QueryResponse
 import enumeratum.{CirceEnum, Enum, EnumEntry}
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
-import io.circe.{Decoder, Encoder, HCursor, Json}
+import io.circe.{Decoder, Encoder, HCursor, Json, JsonObject}
 import io.estatico.newtype.macros.newtype
 
 import java.time.{LocalDate, ZonedDateTime}
@@ -26,7 +26,7 @@ case class Payment(
                     sparse: Option[Boolean],
                     Id: PaymentId,
                     SyncToken: Option[String],
-                    MetaData: Option[MetaData],
+                    //MetaData: Option[MetaData],
                     TxnDate: Option[String],
                     CurrencyRef: Option[CurrencyRef],
                     Line: List[PaymentLine]
@@ -36,6 +36,7 @@ case class Payment(
       unappliedAmt <- UnappliedAmt.liftTo[F](GeneralError(s"UnappliedAmount is empty for Payment $Id"))
     } yield this.copy(Line = this.Line :+ PaymentLine(unappliedAmt, List(LinkedTxn(invoiceId, TxnType.Invoice))))
 
+  val isLinkedToInvoice: Boolean = Line.exists(_.LinkedTxn.nonEmpty)
 }
 
 case class PaymentResponse(Payment: Payment, time: ZonedDateTime)
@@ -48,7 +49,9 @@ object Payment {
     implicit val encoder: Encoder[PaymentId] = (a: PaymentId) => Json.fromString(a.value)
   }
 
-  //implicit val decoder: Decoder[Payment] = deriveDecoder[Payment]
+  implicit val paymentDecoder: Decoder[Payment] = deriveDecoder
+  implicit val paymentEncoder: Encoder[Payment] = deriveEncoder
+
 }
 
 case class AccountRef(value: Option[String])
@@ -64,7 +67,17 @@ object AccountRef {
 
 case class PaymentLine(Amount: Double, LinkedTxn: List[LinkedTxn])
 
+object PaymentLine {
+  implicit val decoder: Decoder[PaymentLine] = deriveDecoder
+  implicit val encoder: Encoder[PaymentLine] = deriveEncoder
+}
+
 case class LinkedTxn(TxnId: InvoiceId, TxnType: TxnType)
+
+object LinkedTxn {
+  implicit val decoder: Decoder[LinkedTxn] = deriveDecoder
+  implicit val encoder: Encoder[LinkedTxn] = deriveEncoder
+}
 
 sealed abstract class TxnType extends EnumEntry
 object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
@@ -81,14 +94,33 @@ object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
 // used to update payments
 case class SlimPayment(id: PaymentId, paymentLine: PaymentLine)
 
-case class PaymentQueryKey(unappliedAmount: UnappliedAmount, date: LocalDate, customerRef: CustomerRef)
+case class PaymentQueryKey(onOrAfterDate: LocalDate, customerRef: CustomerRef)
 
 object PaymentQueryKey {
   @newtype case class UnappliedAmount(double: Double)
 }
 
-case class PaymentQueryResponse(QueryResponse: QueryResponse, time: ZonedDateTime)
+case class PaymentQueryResponse(QueryResponse: Option[QueryResponse], time: ZonedDateTime)
 
 object PaymentQueryResponse {
+  implicit val decoder: Decoder[PaymentQueryResponse] = {
+    (c: HCursor) => {
+      for {
+        queryResponseJson <- c.downField("QueryResponse").as[JsonObject]
+        queryResponse <- {
+          //import io.circe.generic.codec.DerivedAsObjectCodec.deriveCodec
+          if (queryResponseJson.isEmpty) Right(None) else queryResponseJson.toJson.as[QueryResponse].map(_.some)
+        }
+        time <- c.downField("time").as[String].map(ZonedDateTime.parse)
+      } yield PaymentQueryResponse(queryResponse, time)
+    }
+  }
+
   case class QueryResponse(Payment: List[Payment], startPosition: Int, maxResults: Int)
+
+  object QueryResponse {
+    implicit val decoder: Decoder[QueryResponse] = deriveDecoder
+    implicit val encoder: Encoder[QueryResponse] = deriveEncoder
+  }
+
 }

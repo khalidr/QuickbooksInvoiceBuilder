@@ -3,11 +3,11 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import cats.implicits.catsSyntaxOptionId
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{okJson, urlPathEqualTo, urlPathMatching}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.DetailType.Other
-import com.jcube.quickbooks.model.online.Invoice.InvoiceId
-import com.jcube.quickbooks.model.online.{DetailType, Invoice, InvoiceResponse, Line}
+import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
+import com.jcube.quickbooks.model.online.{DetailType, Invoice, InvoiceResponse}
 import com.jcube.quickbooks.services.InvoiceServiceSpec.{invoiceResponseJson, j}
 import io.circe.literal._
 import io.circe.syntax.EncoderOps
@@ -44,6 +44,16 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
     InvoiceService[IO](cfg).get(InvoiceId("39013")).asserting {x =>
       x.Invoice.Id should not be empty
     }
+  }
+
+  it should "parse an empty query response" in {
+    val response = """{"QueryResponse":{},"time":"2025-02-07T13:30:46.040-08:00"}"""
+
+    wireMockServer.stubFor(
+      WireMock.get(urlPathMatching(".*" +config.queryUrl.pathSegments.toString+ ".*"))
+        .willReturn(okJson(response)))
+
+    InvoiceService[IO](config)(IO.asyncForIO, Invoice.encoder, InvoiceResponse.decoder).getByDocNumber(DocNumber("R:123")).asserting { _ shouldBe empty}
   }
   it should "work" in {
 

@@ -3,14 +3,19 @@ package com.jcube.quickbooks.services
 import cats.effect.kernel.Async
 import cats.implicits.{toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.Config
+import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.{Payment, PaymentLine, PaymentQueryKey, PaymentQueryResponse, PaymentResponse}
+import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentLine, PaymentQueryKey, PaymentQueryResponse, PaymentResponse}
 import io.circe.{Decoder, Encoder}
+
+import java.time.LocalDate
 
 trait PaymentService[F[_]] {
   def get(id: PaymentId): F[PaymentResponse]
 
   def query(key: PaymentQueryKey): F[PaymentQueryResponse]
+
+  def query(asOfDate: LocalDate, customerId: CustomerRef): F[PaymentQueryResponse]
 
   def update(updatedPayment: Payment): F[Unit]
 
@@ -43,10 +48,16 @@ object PaymentService {
 
     override def query(key: PaymentQueryKey): F[PaymentQueryResponse] = {
       val queryUrl = cfg.queryUrl
-        .withParams("query" -> s"select * from Payment Where CustomerRef='${key.customerRef.value}' and TxnDate = '${key.date.toString}' Order By TxnDate")
+        .withParams("query" -> s"select * from Payment Where CustomerRef='${key.customerRef.value}' and TxnDate >= '${key.onOrAfterDate.toString}' Order By TxnDate")
 
       get[PaymentQueryResponse](queryUrl)
-        .map(resp => resp.copy(QueryResponse = resp.QueryResponse.copy(Payment = resp.QueryResponse.Payment.filter(_.UnappliedAmt.exists(_ == key.unappliedAmount.double)))))
+    }
+
+    override def query(onOrAfterDate: LocalDate, customerId: CustomerRef): F[PaymentQueryResponse] = {
+      val queryUrl = cfg.queryUrl
+        .withParams("query" -> s"select * from Payment Where CustomerRef='${customerId.value}' and TxnDate >= '${onOrAfterDate.toString}' Order By TxnDate")
+
+      get[PaymentQueryResponse](queryUrl)
     }
 
     override def update(payment: Payment, line: PaymentLine): F[Unit] = {

@@ -15,36 +15,16 @@ import io.estatico.newtype.macros.newtype
 import java.time.{LocalDate, ZonedDateTime}
 
 case class Invoice(
-                    //                    allowIPNPayment: Boolean,
-                    //                    allowOnlinePayment: Boolean,
-                    //                    allowOnlineCreditCardPayment: Boolean,
-                    //                    allowOnlineACHPayment: Boolean,
-                    //                    domain: String,
-                    //                    sparse: Boolean,
-                    //                    id: String,
                                         SyncToken: Option[String],
-                    //                    metaData: MetaData,
-                    //                    customField: List[CustomField],
                     Id: Option[InvoiceId],
                     DocNumber: DocNumber,
-                    //                    txnDate: String,
-                    //                    currencyRef: CurrencyRef,
-                    //LinkedTxn: List[LinkedTxn],
                     Line: List[Line],
                     TxnTaxDetail: TxnTaxDetail,
                     CustomerRef: CustomerRef,
-                    //                    customerMemo: Option[CustomerMemo],
-                    //                    freeFormAddress: Boolean,
-                    //                    salesTermRef: SalesTermRef,
                     DueDate: Option[LocalDate],
-                    //                    totalAmt: Double,
-                    //                    applyTaxAfterDiscount: Boolean,
-                    //                    printStatus: String,
-                    //                    emailStatus: String,
                     BillEmail: Option[BillEmail],
-                    TxnDate: Option[LocalDate]
-                    //                    balance: Double,
-                    //                    taxExemptionRef: Option[TaxExemptionRef]
+                    TxnDate: Option[LocalDate],
+                    Balance: Option[Double],
                   )
 
 
@@ -58,6 +38,10 @@ case class CurrencyRef(
                         value: String,
                         name: String
                       )
+object CurrencyRef {
+  implicit val decoder: Decoder[CurrencyRef] = deriveDecoder
+  implicit val encoder: Encoder[CurrencyRef] = deriveEncoder
+}
 
 
 sealed trait Line {
@@ -252,7 +236,8 @@ object Invoice {
     DueDate = dueDate,
     BillEmail = clientEmail,
     TxnDate = txnDate,
-    SyncToken = None
+    SyncToken = None,
+    Balance = None
   )
 
   implicit val encoder: Encoder[Invoice] = deriveEncoder
@@ -264,6 +249,7 @@ object Invoice {
     implicit val decoder: Decoder[InvoiceId] = (c: HCursor) => c.as[String].map(InvoiceId.apply)
     implicit val encoder: Encoder[InvoiceId] = (a: InvoiceId) => Json.fromString(a.value)
 
+    val Empty: InvoiceId = InvoiceId("")
   }
 
   @newtype case class DocNumber(value: String) {
@@ -284,10 +270,10 @@ object InvoiceResponse {
 
 }
 
-case class InvoiceQueryResponse(QueryResponse: QueryResponse)
+case class InvoiceQueryResponse(QueryResponse: Option[QueryResponse])
 
 object InvoiceQueryResponse {
-  case class QueryResponse(Invoice:List[Invoice])
+  case class QueryResponse(Invoice:Option[List[Invoice]])
 
   implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
   implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder

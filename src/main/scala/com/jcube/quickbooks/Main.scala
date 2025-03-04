@@ -2,26 +2,25 @@ package com.jcube.quickbooks
 
 import cats.effect.std.Semaphore
 import cats.effect.{IO, IOApp}
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1}
 import cats.syntax.either._
-import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.online.Invoice.InvoiceId
-import com.jcube.quickbooks.model.online.{Invoice, InvoiceIdWithAuditId}
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
-import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentMatcherInterpreter, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.nio.file.Paths
-import java.time.{LocalDate, Month, ZoneOffset}
 import scala.io.Source
 import scala.sys.exit
 import scala.util.Using
-
 
 object Main extends IOApp.Simple {
 
@@ -113,40 +112,45 @@ object LinkPaymentsMain extends IOApp.Simple {
     exit()
   }
 
-  private val invoiceIdsIO: IO[List[InvoiceIdWithAuditId]] =
-    IO.fromEither(Either.catchNonFatal(Using.resource(Source.fromFile(path.toFile)) {
-      _.getLines()
-        .flatMap { line =>
-          //"customer,auditRecord,docNumber,invoice,success,retry,errorMsg,timestamp"
-          val lineArray = line.split(",")
-          val successStr = lineArray(4)
-          val invoiceIdString = lineArray(3)
-          val auditIdString = lineArray(1)
-          val isSuccess = java.lang.Boolean.valueOf(successStr.trim)
+  println("Run in DryRun mode? (y/n)")
 
-          if (isSuccess)
-            Some(InvoiceIdWithAuditId(InvoiceId(invoiceIdString.trim), AuditId(auditIdString.trim)))
-          else
-            None
+  private val dryRun = scala.io.StdIn.readLine().toLowerCase == "y"
 
-        }.toList
-    }))
+  implicit val logger: Logger[IO] = Slf4jLogger.getLogger[IO]
 
   override def run: IO[Unit] =
     for {
+      _ <- if (dryRun) logger.info("----- RUNNING IN DRY RUN MODE. NOT LINKING PAYMENTS. -----") else IO.unit
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
-      invoiceIdWithAuditId <-
-        reportLines.traverse(line =>
-          line.invoiceId.map(InvoiceIdWithAuditId(_, line.auditId).pure[IO])
-            .getOrElse(GeneralError(s"Invoice Id for audit record ${line.auditId} not found.").raiseError[IO, InvoiceIdWithAuditId]) // should never happen
-        )
+      invoiceSvc = InvoiceService[IO](config)
+      paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
+      reportingLinesWithInvoices = reportLines.distinct.filter(_.success)
+      maybeInvoiceWithAuditIds <-
+        Semaphore[IO](4).flatMap { sem =>
+          def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
+            invoiceSvc.getByDocNumber(line.docNumber) // need to fetch the invoice by DocNumber since I goofed the initial run and didn't write the newly created invoiceId to the csv
+              .flatMap(_.map(invoice => InvoiceWithAuditId(invoice.some, line.auditId)).map(_.pure[IO])
+                .getOrElse(GeneralError(s"Invoice with docNumber ${line.docNumber.value} and auditId ${line.auditId.value} not found.").raiseError[IO, InvoiceWithAuditId]))
+              .recoverWith {
+                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, error = err) >>
+                  IO.pure(InvoiceWithAuditId(None, line.auditId))
+              }
+
+          reportingLinesWithInvoices.parTraverse { line =>
+            for {
+              _ <- sem.acquire
+              result <- fn(line)
+              _ <- sem.release
+            } yield result
+          }
+        }
       paymentService = PaymentService[IO](config)
       csvLogger = new NoopInvoiceLogger[IO]
-      auditService = AuditRecordService[IO](config, csvLogger)
-      paymentProvider = UnappliedPaymentsProvider(paymentService)
-      paymentLinker = PaymentLinker(auditService, paymentService, paymentProvider)
-      _ <- paymentLinker.linkToInvoices(invoiceIdWithAuditId)
+      paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
+      paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
+      //_ <- paymentLinker.linkToInvoices(maybeInvoiceWithAuditIds)
+      _ <- paymentLinker.linkPaymentsToInvoices(maybeInvoiceWithAuditIds.flatMap(_.invoice))
     } yield ()
 }
 
@@ -166,7 +170,6 @@ object LoadInvoicesFromFile extends IOApp.Simple {
               .flatMap {
                 _.as[Invoice].map(AuditId(auditId) -> _)
               }.leftMap { e =>
-                println(s"----error on line $idx")
                 e
               }.some
           } else
@@ -175,29 +178,29 @@ object LoadInvoicesFromFile extends IOApp.Simple {
       }
 
       list = invoices.flatMap {
-          case Left(l) =>
-            println(s"Error parsing invoice from file ${l} ")
+        case Left(l) =>
+          println(s"Error parsing invoice from file ${l} ")
+          None
+
+        case Right(r@(_, invoice)) =>
+          if (invoice.TxnDate.exists(date => years.contains(date.getYear))) {
+            /*def fn() = invoiceSvc.create(invoice).flatMap { id =>
+                //InvoiceId("invoiceId").pure[IO].flatMap { id =>
+                csvLogger
+                  .log(CustomerId
+                    .fromCustomerRef(invoice.CustomerRef), auditId, invoice.DocNumber, id)
+              }
+              .recoverWith {
+                case err =>
+                  csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
+              }
+
+            Some(fn _)*/
+            Some(r)
+          }
+          else
             None
-
-          case Right(r@(_, invoice)) =>
-            if (invoice.TxnDate.exists(date => years.contains(date.getYear))) {
-              /*def fn() = invoiceSvc.create(invoice).flatMap { id =>
-                  //InvoiceId("invoiceId").pure[IO].flatMap { id =>
-                  csvLogger
-                    .log(CustomerId
-                      .fromCustomerRef(invoice.CustomerRef), auditId, invoice.DocNumber, id)
-                }
-                .recoverWith {
-                  case err =>
-                    csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
-                }
-
-              Some(fn _)*/
-              Some(r)
-            }
-            else
-              None
-        }
+      }
       sem <- Semaphore[IO](7)
 
       _ <- list.parTraverse { case (auditId, invoice) =>
@@ -211,6 +214,7 @@ object LoadInvoicesFromFile extends IOApp.Simple {
             case err =>
               csvLogger.logFailure(auditId, CustomerId.fromCustomerRef(invoice.CustomerRef).some, invoice.DocNumber.value.some, err.getMessage)
           }
+
         for {
           _ <- sem.acquire
           result <- fn
@@ -220,3 +224,4 @@ object LoadInvoicesFromFile extends IOApp.Simple {
       }
     } yield ()
 }
+
