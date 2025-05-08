@@ -74,6 +74,21 @@
         </encoder>
     </appender>
 
+    <appender name="DepositsCSV" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/deposits_backup.csv</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/deposits_backup-%d{yyyy-MM-dd}.csv</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <triggeringPolicy class="ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy">
+            <!-- Specify the maximum size of the log file before it rolls -->
+            <maxFileSize>20MB</maxFileSize>
+        </triggeringPolicy>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
     <logger name="io.netty" level="WARN"/>
     <logger name="com.jcube.quickbooks" level="DEBUG"/>
     <logger name="com.jcube.quickbooks.services.RestService" level="DEBUG"/>
@@ -93,6 +108,11 @@
     <logger name="com.jcube.quickbooks.reporting.RestoredItemsCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="RestoredItemsCSV" />
     </logger>
+
+    <logger name="com.jcube.quickbooks.reporting.DepositLogger" level="DEBUG" additivity="false">
+        <appender-ref ref="DepositsCSV" />
+    </logger>
+
     <!-- Set the root logger level and appender -->
     <root level="INFO">
         <appender-ref ref="STDOUT" />

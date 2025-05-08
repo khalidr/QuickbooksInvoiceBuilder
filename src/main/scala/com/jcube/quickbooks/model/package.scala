@@ -3,7 +3,7 @@ package com.jcube.quickbooks
 import cats.implicits.catsSyntaxEitherId
 import enumeratum.{Enum, EnumEntry}
 import io.circe.syntax.EncoderOps
-import io.circe.{Decoder, Encoder, HCursor}
+import io.circe.{Decoder, Encoder, HCursor, Json}
 import io.estatico.newtype.macros.newtype
 
 package object model {
@@ -25,6 +25,9 @@ package object model {
     implicit val decoder: Decoder[TaxCodeId] = (c: HCursor) =>
       c.as[Int].map(id => TaxCodeId(id.toString))
         .orElse(c.as[String].map(TaxCodeId.apply))
+
+    implicit val encoder: Encoder[TaxCodeId] = (a: TaxCodeId) => Json.fromString(a.value)
+
   }
 
   @newtype case class TaxRateId(value: String)

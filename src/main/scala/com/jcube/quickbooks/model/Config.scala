@@ -3,14 +3,12 @@ package com.jcube.quickbooks.model
 import cats.syntax.either._
 import com.jcube.quickbooks.model.Config.{Auth, BatchSize, Cookie, RealmId}
 import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
-import com.typesafe.config.ConfigFactory
+import com.typesafe.config.{ConfigFactory, Config => TypeSafeConfig}
 import io.estatico.newtype.macros.newtype
 import sttp.model.Uri
 
 import java.time.ZonedDateTime
 import scala.io.Source
-
-import com.typesafe.config.{Config => TypeSafeConfig}
 
 case class Config(realmId: RealmId,
                   authorization: Auth,
@@ -23,6 +21,7 @@ case class Config(realmId: RealmId,
                   paymentUrl: Uri,
                   batchItemUrl: Uri,
                   queryUrl: Uri,
+                  depositUrl: Uri,
                   batchSize: BatchSize,
                   dateRange: DateRange)
 
@@ -58,8 +57,9 @@ object Config {
       batchSize <- Either.catchNonFatal(typeSafeConfig.getInt("app.audit.batchSize")).leftMap(_.getMessage)
       fromDate <- Either.catchNonFatal(ZonedDateTime.parse(typeSafeConfig.getString("app.recoverDateRange.from"))).leftMap(_.getMessage)
       toDate <- Either.catchNonFatal(ZonedDateTime.parse(typeSafeConfig.getString("app.recoverDateRange.to"))).leftMap(_.getMessage)
+      depositUrl <- Uri.parse(typeSafeConfig.getString("app.online.depositUrl"))
     } yield {
-      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, BatchSize(batchSize), DateRange(fromDate, toDate))
+      Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, depositUrl, BatchSize(batchSize), DateRange(fromDate, toDate))
     }
 
     errorOr.leftMap(LoadError)

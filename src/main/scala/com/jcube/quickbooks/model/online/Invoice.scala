@@ -3,7 +3,7 @@ package com.jcube.quickbooks.model.online
 
 import cats.implicits.{catsSyntaxEitherId, catsSyntaxOptionId}
 import com.jcube.quickbooks.model.online.DetailType.Other
-import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
+import com.jcube.quickbooks.model.online.Invoice.{AccountRef, DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.online.InvoiceQueryResponse.QueryResponse
 import com.jcube.quickbooks.model.safeEnumCirceDecoder
 import enumeratum._
@@ -239,6 +239,14 @@ object Invoice {
     SyncToken = None,
     Balance = None
   )
+
+  case class AccountRef(
+                         value: Option[String]
+                       )
+  object AccountRef {
+    implicit val encoder: Encoder[AccountRef] = deriveEncoder
+    implicit val decoder: Decoder[AccountRef] = deriveDecoder
+  }
 
   implicit val encoder: Encoder[Invoice] = deriveEncoder
   implicit val decoder: Decoder[Invoice] = deriveDecoder

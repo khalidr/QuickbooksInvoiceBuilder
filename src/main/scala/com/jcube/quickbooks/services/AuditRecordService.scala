@@ -19,9 +19,9 @@ import java.time.ZonedDateTime
 trait AuditRecordService[F[_]] {
   def getDeletedRecordIds(offset: AuditRequestOffset): F[AuditIds]
 
-  def getDeletedRecord(id: AuditId, until: ZonedDateTime): F[Option[AuditRecords]]
+  def getAuditRecord(id: AuditId, until: ZonedDateTime): F[Option[AuditRecords]]
 
-  def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])]
+  def getAuditRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])]
 }
 
 object AuditRecordService {
@@ -40,7 +40,7 @@ object AuditRecordService {
         }
       }
 
-      override def getDeletedRecord(id: AuditId, until: ZonedDateTime): F[Option[AuditRecords]] = {
+      override def getAuditRecord(id: AuditId, until: ZonedDateTime): F[Option[AuditRecords]] = {
         val request = AuditRequest.forId(cfg, id, until)
         val auditRecordsF = post[AuditRequest, AuditRecords](request, config.auditUrl).map {
           auditRecords =>
@@ -69,13 +69,13 @@ object AuditRecordService {
         }
       }
 
-      override def getDeletedRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] = {
+      override def getAuditRecords(ids: AuditIds, until: ZonedDateTime): F[(PageInfo, List[AuditRecords])] = {
         if (ids.auditIds.isEmpty) {
           logger.info("AuditId list is empty") >>
             (PageInfo(0, 0, 0), List.empty[AuditRecords]).pure
         } else {
           ids.auditIds.safeParTraverse(8) { auditId =>
-            getDeletedRecord(auditId, until)
+            getAuditRecord(auditId, until)
               .recoverWith {
                 case error =>
                   logger.warn(error)(s"Error while getting DeletedRecords for $auditId") >>

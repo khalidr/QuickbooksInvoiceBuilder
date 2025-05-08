@@ -65,7 +65,7 @@ class DateRangeInterpreter[F[_] : Async : Parallel](config: Config,
   //todo we need to only take the first for each "what.id"
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
     auditRecordService.getDeletedRecordIds(offset)
-      .flatMap(auditRecordService.getDeletedRecords(_, ZonedDateTime.now()))
+      .flatMap(auditRecordService.getAuditRecords(_, ZonedDateTime.now()))
       .map { case (pageInfo, auditRecordsList) =>
         // only include Audit Records for invoices with transaction within the "Dates" range
         pageInfo -> auditRecordsList.filter { records =>
@@ -174,7 +174,7 @@ private class AuditIdListInterpreter[F[_] : Async : Parallel](
 
   override protected def extract(offset: AuditRequestOffset): F[(PageInfo, List[AuditRecords])] =
     AuditIds(None, ids).pure
-      .flatMap(auditRecordService.getDeletedRecords(_, config.dateRange.upperBound))
+      .flatMap(auditRecordService.getAuditRecords(_, config.dateRange.upperBound))
 
   override def run(): F[Unit] = super.run(AuditRequestOffset.Zero).void
 }
@@ -196,7 +196,7 @@ private class AuditRecordsFileInterpreter[F[_] : Async : Parallel](path: Path,
     })
     value.liftTo[F]
       .map(AuditRecords.toAuditIds)
-      .flatMap(auditRecordService.getDeletedRecords(_, config.dateRange.upperBound))
+      .flatMap(auditRecordService.getAuditRecords(_, config.dateRange.upperBound))
   }
 
   override def run(): F[Unit] = super.run(AuditRequestOffset.Zero).void
@@ -217,7 +217,7 @@ private class InvoiceCsvFileInterpreter[F[_] : Async : Parallel](path: Path,
     for {
       lines <- ParseInvoiceCsv(path)
       failedAuditIds = lines.filter(_.retry).map(_.auditId)
-      deletedRecords <- auditRecordService.getDeletedRecords(AuditIds.forIds(failedAuditIds), config.dateRange.upperBound)
+      deletedRecords <- auditRecordService.getAuditRecords(AuditIds.forIds(failedAuditIds), config.dateRange.upperBound)
     } yield deletedRecords
   }
 }

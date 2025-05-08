@@ -134,24 +134,6 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
       case (_, None) => Option.empty[(CustomerRef, List[Payment])].pure
     }.map(_.flatten.toMap)
 
-
-/*   invoicesByCustomer.toList.traverse {
-      case (customerRef, invoices) =>
-        val sortedInvoices = invoices.sortBy(_.TxnDate)
-        for {
-          earliestTxDate <- sortedInvoices.headOption.flatMap(_.TxnDate).map(_.pure[F]).getOrElse(GeneralError(s"No TxDate found for invoice ${invoices.headOption.flatMap(_.Id)}").raiseError)
-          paymentsResponse <- paymentService.query(earliestTxDate, customerRef)
-          unappliedPayments = paymentsResponse.QueryResponse.toList.flatMap(_.Payment.filter(payment => payment.UnappliedAmt.exists(_ > 0.0)))
-          (_, _, usageMap) = applyPayments(payments = unappliedPayments, invoices = invoices)
-        } yield usageMap.flatMap { case (invId, payments) =>
-          val invoice = invoices.find(_.Id.exists(_.value == invId))
-          val paymentList = payments.flatMap { case (pid, _) =>
-            unappliedPayments.find(_.Id.value == pid)
-          }
-          invoice.toList.map(InvoicesAndPayments(_, paymentList))
-        }
-    }.map(_.flatten)*/
-
     customerPaymentsMapF.flatMap { unappliedPaymentsMap =>
       invoicesByCustomer.toList.traverse {
         case (customerRef, invoices) =>
@@ -194,13 +176,22 @@ class UnappliedPaymentMatcherInterpreter[F[_] : Async: Parallel](
    *         - Removes the used subset of payments from the remaining unapplied payments.
    *         - Associates the matched payments with the invoice and continues recursively to process the remaining invoices.
    */
-  def matchInvoicesWithPaymentSubsets(unappliedPayments: List[Payment], invoices: List[Invoice]): List[InvoiceAndPayments] = {
+  private def matchInvoicesWithPaymentSubsets(unappliedPayments: List[Payment], invoices: List[Invoice]): List[InvoiceAndPayments] = {
     @tailrec
     def loop(invoices: List[Invoice], remainingPayments: List[Payment], invoicesAndPayments: List[InvoiceAndPayments]): List[InvoiceAndPayments] = {
       invoices match {
         case Nil => invoicesAndPayments
         case head :: remainingInvoices =>
-          val subsetSumPayments = findSubsetSum(remainingPayments, head)
+          val subsetSumPayments = {
+            val paymentsOnOrAfterInvoiceDate =
+              for {
+                payment <- remainingPayments
+                paymentDate <- payment.TxnDate
+                invoiceDate <- head.TxnDate
+                if paymentDate.isAfter(invoiceDate) || paymentDate.isEqual(invoiceDate)
+              } yield payment
+            findSubsetSum(paymentsOnOrAfterInvoiceDate, head)
+          }
           
           loop(remainingInvoices, remainingPayments.filterNot(subsetSumPayments.contains), invoicesAndPayments :+ InvoiceAndPayments(head, subsetSumPayments))
       }

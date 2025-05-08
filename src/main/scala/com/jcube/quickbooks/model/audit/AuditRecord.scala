@@ -75,6 +75,10 @@ case class OfxMatchInformation(
 
 case class Rate(`type`: RateType, value: Double)
 
+object Rate {
+  implicit val encoder: Encoder[Rate] = deriveEncoder
+}
+
 case class Line(
                  //homeAmount: Double,
                  //deferred: Boolean,
@@ -119,8 +123,11 @@ case class Line(
                )
 
 object Line {
-  /*implicit val decoder: Decoder[Line] = deriveDecoder
-  implicit val encoder: Encoder[Line] = deriveEncoder*/
+  //implicit val decoder: Decoder[Line] = deriveDecoder
+  import enumeratum.CirceEnum
+
+  implicit val rateEncoder: Encoder[Rate] = deriveEncoder
+  implicit val encoder: Encoder[Line] = deriveEncoder
 }
 
 case class Transaction(
@@ -171,8 +178,10 @@ object Transaction {
 
   object CustomerId {
     implicit val decoder: Decoder[CustomerId] = (c: HCursor) => c.as[String].map(CustomerId.apply)
+    implicit val encoder: Encoder[CustomerId] = (a: CustomerId) => Json.fromString(a.value)
 
-    def fromCustomerRef(customerRef: CustomerRef) = CustomerId(customerRef.value)
+
+    def fromCustomerRef(customerRef: CustomerRef): CustomerId = CustomerId(customerRef.value)
   }
 }
 
@@ -191,6 +200,8 @@ case class PaymentLink(
 
 object PaymentLink {
   val PaymentSourceColumn = "PAYMENT"
+
+  implicit val encoder: Encoder[PaymentLink] = deriveEncoder
 }
 
 case class AdditionalInfo(
@@ -378,6 +389,22 @@ object AuditRecords {
   }
 
   implicit val decoder: Decoder[AuditRecords] = deriveDecoder
+
+
+  implicit val paymentLinkEncoder: Encoder[PaymentLink] = deriveEncoder
+  implicit val linksEncoder: Encoder[Links] = deriveEncoder
+  implicit val transactionEncoder: Encoder[Transaction] = deriveEncoder
+  implicit val entityEncoder: Encoder[Entity] = deriveEncoder
+  implicit val whatEncoder: Encoder[What] = deriveEncoder
+  implicit val whenEncoder: Encoder[When] = deriveEncoder
+  implicit val whereEncoder: Encoder[Where] = deriveEncoder
+  implicit val whoEncoder: Encoder[Who] = deriveEncoder
+  implicit val auditRecordEncoder: Encoder[AuditRecord] = deriveEncoder
+  implicit val pageInfoEncoder: Encoder[PageInfo] = deriveEncoder
+  implicit val encoder: Encoder[AuditRecords] = {
+    deriveEncoder[AuditRecords]
+
+  }
 }
 
 case class AuditIds(pageInfo: Option[PageInfo], auditIds: List[AuditId])

@@ -3,9 +3,8 @@ package com.jcube.quickbooks.services
 import cats.effect.kernel.Async
 import cats.implicits.{toFunctorOps, toTraverseOps}
 import com.jcube.quickbooks.model.Config
-import com.jcube.quickbooks.model.audit.Transaction.CustomerId
-import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentLine, PaymentQueryKey, PaymentQueryResponse, PaymentResponse}
+import com.jcube.quickbooks.model.online.Payment.{PaymentId, PaymentLine, PaymentQueryKey, PaymentQueryResponse}
+import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentResponse}
 import io.circe.{Decoder, Encoder}
 
 import java.time.LocalDate
@@ -36,15 +35,6 @@ object PaymentService {
     override def get(id: PaymentId): F[PaymentResponse] = get(cfg.paymentUrl.addPath(id.value))
 
     override def update(updatedPayment: Payment): F[Unit] = post[Payment](updatedPayment, cfg.paymentUrl)
-
-//    override def update(lines: List[SlimPayment]): F[Unit] = {
-//      lines.traverse { case SlimPayment(paymentId, paymentLine) =>
-//        get(paymentId).flatMap { existingPaymentResponse =>
-//          val updatedPayment = existingPaymentResponse.Payment.copy(Line = existingPaymentResponse.Payment.Line :+ paymentLine)
-//          update(updatedPayment)
-//        }
-//      }.void
-//    }
 
     override def query(key: PaymentQueryKey): F[PaymentQueryResponse] = {
       val queryUrl = cfg.queryUrl

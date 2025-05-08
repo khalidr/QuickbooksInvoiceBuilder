@@ -9,8 +9,8 @@ import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId}
 import com.jcube.quickbooks.model.{Config, GeneralError}
 import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
-import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, NoopInvoiceLogger, ParseInvoiceCsv, PaymentLinkerCsvLogger}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentMatcherInterpreter, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.reporting.{DepositLogger, InvoiceCsvLogger, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, DepositService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentMatcherInterpreter}
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
@@ -125,7 +125,7 @@ object LinkPaymentsMain extends IOApp.Simple {
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
       paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
-      reportingLinesWithInvoices = reportLines.distinct.filter(_.success)
+      reportingLinesWithInvoices = reportLines.distinctBy(_.auditId).filter(_.success)
       maybeInvoiceWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
           def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
@@ -133,7 +133,7 @@ object LinkPaymentsMain extends IOApp.Simple {
               .flatMap(_.map(invoice => InvoiceWithAuditId(invoice.some, line.auditId)).map(_.pure[IO])
                 .getOrElse(GeneralError(s"Invoice with docNumber ${line.docNumber.value} and auditId ${line.auditId.value} not found.").raiseError[IO, InvoiceWithAuditId]))
               .recoverWith {
-                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, error = err) >>
+                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, error = err, dryRun = dryRun) >>
                   IO.pure(InvoiceWithAuditId(None, line.auditId))
               }
 
@@ -146,10 +146,10 @@ object LinkPaymentsMain extends IOApp.Simple {
           }
         }
       paymentService = PaymentService[IO](config)
-      csvLogger = new NoopInvoiceLogger[IO]
       paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
-      paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
-      //_ <- paymentLinker.linkToInvoices(maybeInvoiceWithAuditIds)
+      depositLogger = DepositLogger[IO]()
+      depositService = DepositService[IO](config)
+      paymentLinker = PaymentLinker(paymentService,depositService, paymentProvider, dryRun, paymentLinkerCsvLogger, depositLogger)
       _ <- paymentLinker.linkPaymentsToInvoices(maybeInvoiceWithAuditIds.flatMap(_.invoice))
     } yield ()
 }

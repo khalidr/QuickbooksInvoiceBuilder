@@ -11,7 +11,7 @@ trait CsvLogger {
     }
   }
 
-  def reformatError(error: String): String = error.replace("\n", " ").replace(",",";")
+  def reformatError(error: String): String = if(error.nonEmpty)error.replace("\n", " ").replace(",",";") else error
 
   def now: String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS"))
 }

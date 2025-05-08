@@ -6,8 +6,8 @@ import com.jcube.quickbooks.model.MappingError
 import com.jcube.quickbooks.model.audit.Entity
 import com.jcube.quickbooks.model.audit.PaymentLink.PaymentSourceColumn
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
-import com.jcube.quickbooks.model.online.Payment.PaymentId
-import com.jcube.quickbooks.model.online.{LinkedTxn, PaymentLine, SlimPayment, TxnType}
+import com.jcube.quickbooks.model.online.Payment.{PaymentId, SlimPayment}
+import com.jcube.quickbooks.model.online.Payment.{LinkedTxn, PaymentLine, SlimPayment, TxnType}
 
 class AuditToPaymentLineMapper {
 
@@ -23,7 +23,7 @@ class AuditToPaymentLineMapper {
               Amount = link.amount,
               LinkedTxn = List(
                 LinkedTxn(
-                  invoiceId,
+                  invoiceId.value,
                   TxnType = TxnType.Invoice
                 )
               )
