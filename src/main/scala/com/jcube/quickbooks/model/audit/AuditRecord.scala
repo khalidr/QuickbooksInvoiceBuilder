@@ -80,7 +80,7 @@ object Rate {
 }
 
 case class Line(
-                 //homeAmount: Double,
+                 homeAmount: Option[Double],
                  //deferred: Boolean,
                  homeCostAmount: Option[Double],
                  isModifiedInClosedPeriod: Boolean,
@@ -142,7 +142,7 @@ case class Transaction(
                         //                        externalTransactionReferences: List[ExternalTransactionReference],
                         `type`: Option[TransactionType],
                         //                        isModifiedInClosedPeriod: Boolean,
-                        //                        balance: Double,
+                        balance: Double,
                         //                        purchaseOrderInfo: Map[String, String],
                         //                        journalEntryInfo: JournalEntryInfo,
                         //                        currency: Currency,
@@ -189,9 +189,9 @@ case class Links(paymentLinks: List[PaymentLink])
 
 case class PaymentLink(
                         amount: Double,
-                        //                        linkId: String,
-                        //                        linkType: String,
-                        //                        id: String,
+                                                linkId: String,
+                                                linkType: String,
+                                                id: String,
                         transactionId: String,
                         //                        transactionSequence: Int,
                         //                        createDateTime: LocalDateTime,
@@ -230,7 +230,7 @@ case class Entity(
                    //                   TX_CURRENCY_TYPE: String,
                    TX_DATE: Option[LocalDate],
                    //                   op_type: String,
-                   //                   AUDIT_DATE_TIME: String,
+                   AUDIT_DATE_TIME: LocalDateTime,
                    //                   TX_ACCOUNT: String,
                    //                   LAST_MODIFIED_UTC: String,
                    //                   COMPANY_ID: String,
@@ -378,12 +378,24 @@ object AuditRecords {
       } yield AuditRecords(auditRecords, pageInfo)
   }
 
+  private val dateTimeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
   implicit val localDateDecoder: Decoder[LocalDate] = (c: HCursor) => {
     c.as[LocalDate](Decoder.decodeLocalDate) match {
       case r: Right[_, _] => r
       case Left(_) =>
         c.as[String].map { str =>
-          LocalDateTime.parse(str, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")).toLocalDate
+          LocalDateTime.parse(str, dateTimeFormatter).toLocalDate
+        }
+    }
+  }
+
+  implicit val localDateTimeDecoder: Decoder[LocalDateTime] = (c: HCursor) => {
+    c.as[LocalDateTime](Decoder.decodeLocalDateTime) match {
+      case r: Right[_, _] => r
+      case Left(_) =>
+        c.as[String].map { str =>
+          LocalDateTime.parse(str, dateTimeFormatter)
         }
     }
   }

@@ -1,13 +1,11 @@
 package com.jcube.quickbooks.services
 
+import cats.Parallel
 import cats.effect.kernel.Async
 import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps, toTraverseOps}
-import cats.{Applicative, Parallel}
 import com.jcube.quickbooks.model.GeneralError
-import com.jcube.quickbooks.model.online.Deposit.{DepositId, DepositLineDetail, DetailType}
-import com.jcube.quickbooks.model.online.Payment.TxnType
-import com.jcube.quickbooks.model.online.{Deposit, Invoice, InvoiceAndPayments, InvoiceWithLinkedPayments, Payment}
-import com.jcube.quickbooks.reporting.{DepositLogger, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.model.online.{Deposit, Invoice, InvoiceAndPayments, InvoiceWithAuditId, InvoiceWithLinkedPayments, InvoiceWithUnappliedAndAuditPayments, Payment}
+import com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -20,22 +18,22 @@ trait PaymentLinker[F[_]] {
    * @param invoices A list of invoices to which payments need to be linked.
    * @return Returns a list of InvoiceAndPayments objects where each invoice includes its linked payments.
    */
-  def linkPaymentsToInvoices(invoices: List[Invoice]): F[List[InvoiceWithLinkedPayments]]
+  def linkPaymentsToInvoices(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]]
+
+  def linkPaymentsToInvoicesUsingAuditRecord(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]]
 }
 
 class PaymentLinkerInterpreter[F[_] : Async : Parallel](
                                                          paymentService: PaymentService[F],
-                                                         depositService: DepositService[F],
                                                          paymentsProvider: UnappliedPaymentsProvider[F],
                                                          dryRun: Boolean,
-                                                         csvLogger: PaymentLinkerCsvLogger[F],
-                                                         depositLogger: DepositLogger[F]
+                                                         csvLogger: PaymentLinkerCsvLogger[F]
                                                        ) extends PaymentLinker[F] {
   private val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
-  def linkPaymentsToInvoices(invoices: List[Invoice]): F[List[InvoiceWithLinkedPayments]] =
+  def linkPaymentsToInvoices(invoicesWithAuditId: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]] =
     for {
-      invoicesWithMatchingUnappliedPayments <- paymentsProvider.retrieveUnappliedPayments(invoices)
+      invoicesWithMatchingUnappliedPayments <- paymentsProvider.findUnappliedPaymentsByInvoiceBalance(invoicesWithAuditId)
       paymentsLinkedToInvoices <- invoicesWithMatchingUnappliedPayments.traverse { case invoiceAndPayments@InvoiceAndPayments(invoice, payments) =>
         invoice.Id.map { invoiceId =>
             payments.traverse {
@@ -49,7 +47,30 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
           .recoverWith {
             case error =>
               logger.warn(error)(s"Failed to link payments ${payments.map(_.Id)} to invoice ${invoice.Id.getOrElse("unknown")}, skipping this invoice.") >>
-                csvLogger.logFailure(invoiceAndPayments, dryRun, error) >>
+                csvLogger.logFailure(invoiceAndPayments, dryRun, error, None) >>
+                Option.empty[InvoiceWithLinkedPayments].pure[F]
+          }
+      }.map(_.flatten)
+      _ <- updatePaymentsWithLinkedInvoices(paymentsLinkedToInvoices)
+    } yield paymentsLinkedToInvoices
+
+  def linkPaymentsToInvoicesUsingAuditRecord(invoicesWithAuditId: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]] =
+    for {
+      invoicesWithMatchingUnappliedPayments <- paymentsProvider.findUnappliedPaymentsByAuditRecord(invoicesWithAuditId)
+      paymentsLinkedToInvoices <- invoicesWithMatchingUnappliedPayments.traverse { case invoiceAndAuditPayments@InvoiceWithUnappliedAndAuditPayments(invoice, payments, _) =>
+        invoice.Id.map { invoiceId =>
+            payments.traverse {
+                _.withLinkedInvoice(invoiceId)
+              } //link payment to the invoice
+              .map { linkedPayments =>
+                InvoiceWithLinkedPayments(invoice, linkedPayments).some
+              }
+          }.getOrElse(GeneralError(s"InvoiceId empty for invoice $invoice").raiseError[F, Option[InvoiceWithLinkedPayments]])
+          .flatTap(_ => csvLogger.log(invoiceAndAuditPayments, dryRun))
+          .recoverWith {
+            case error =>
+              logger.warn(error)(s"Failed to link payments ${payments.map(_.Id)} to invoice ${invoice.Id.getOrElse("unknown")}, skipping this invoice.") >>
+                csvLogger.logFailure(invoiceAndAuditPayments, dryRun, error) >>
                 Option.empty[InvoiceWithLinkedPayments].pure[F]
           }
       }.map(_.flatten)
@@ -73,78 +94,12 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
         if (dryRun) dryRunBehavior(linkedPayment, Option.empty[Deposit], invoice)
         else paymentService.update(linkedPayment)
       }.onError { case error =>
-          logger.error(error)(s"Failed to update payment ${linkedPayment.Id} for invoice ${invoice.Id.getOrElse("unknown")} during updatePaymentsWithLinkedInvoice.")
-        }
+        logger.error(error)(s"Failed to update payment ${linkedPayment.Id} for invoice ${invoice.Id.getOrElse("unknown")} during updatePaymentsWithLinkedInvoice.")
+      }
       }.void.recoverWith {
         case error => csvLogger.logFailure(invoiceWithLinkedPayments, dryRun, error)
       }
     }.void
-
-  /**
-   * Updates a payment with a linked deposit based on the provided existing deposit and invoice.
-   * Handles unlinking and relinking operations to ensure the payment and deposit are correctly updated.
-   *
-   *
-   * If an error occurs during the update process, the deposit is relinked with the payment to maintain consistency.
-   *
-   * @param payment         The payment object to be updated with the linked deposit.
-   * @param existingDeposit The deposit object that is linked to the payment.
-   * @param invoice         The invoice associated with the payment being updated.
-   * @return A context-dependent effect `F[Unit]` that completes when the payment has been updated with the linked deposit.
-   */
-  private def updatePaymentWithLinkedDeposit(payment: Payment, existingDeposit: Deposit, invoice: Invoice): F[Unit] = {
-    for {
-      _ <- unlinkDepositFromPayment(payment, existingDeposit)
-      _ <- paymentService.update(payment).onError { case error =>
-        logger.warn(error)(s"Failed to update payment with linked invoice. Reverting Deposit ${existingDeposit.asJson.noSpaces}") >>
-          relinkDepositWithPayment(existingDeposit).void
-      }
-      _ <- logger.debug(s"Updated payment ${payment.Id} with linked invoice ${invoice.Id.getOrElse("unknown")}")
-      _ <- relinkDepositWithPayment(existingDeposit)
-      _ <- logger.debug(s"Relinked deposit ${existingDeposit.Id} with payment ${payment.Id.value}")
-    } yield ()
-
-    //    updatedPaymentResult.recoverWith {
-    //      case error =>
-    //        logger.error(error)(s"Failed to update payment ${payment.Id} for invoice ${invoice.Id.getOrElse("unknown")} during updatePaymentsWithLinkedInvoice.") >>
-    //          csvLogger.logFailure(invoice, payment, dryRun, error) >> Applicative[F].unit
-    //    }
-  }
-
-  private def unlinkDepositFromPayment(payment: Payment, existingDeposit: Deposit): F[Unit] = {
-    for {
-      _ <- depositLogger.log(payment.Id, existingDeposit)
-      updatedDeposit = if (existingDeposit.Line.size > 1) linkDepositToAccount(existingDeposit) else existingDeposit.withoutPayment(payment.Id)
-      //updatedDeposit = existingDeposit.withoutPayment(payment.Id)
-      _ <- depositService.updateDeposit(updatedDeposit.toSparseDepositUpdate).void
-      _ <- logger.debug(s"Unlinked deposit ${existingDeposit.Id.value} from payment ${payment.Id.value}")
-    } yield ()
-  }.onError {
-    case _ =>
-      logger.error(s"Failed to unlink deposit ${existingDeposit.Id.value} from payment ${payment.Id.value}")
-  }
-
-  /**
-   * Quickbooks does not allow us to remove a linked payment if it is the only one .  So as a workaround we will temporarily link the deposit to an account
-   *
-   * @param deposit
-   * @return
-   */
-  private def linkDepositToAccount(deposit: Deposit): Deposit = {
-    deposit.copy(Line = deposit.Line.headOption.map { line =>
-      line.copy(LinkedTxn = None, DetailType = Some(DetailType.DepositLineDetail), DepositLineDetail = Some(DepositLineDetail("")))
-
-    }.toList)
-  }
-
-  private def fetchDepositForPayment(payment: Payment): F[Option[Deposit]] = {
-    val maybeDepositId = payment.LinkedTxn.flatMap(_.find(_.TxnType == TxnType.Deposit)).map(_.TxnId)
-
-    maybeDepositId match {
-      case Some(depositIdStr) => depositService.getDeposit(DepositId(depositIdStr)).map(_.some)
-      case None => Option.empty[Deposit].pure
-    }
-  }
 
   private def dryRunBehavior(payment: Payment, deposit: Option[Deposit], invoice: Invoice) = {
     for {
@@ -157,27 +112,13 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
             }.getOrElse(Applicative[F].unit)*/
     } yield ()
   }
-
-  /**
-   * Relinks a deposit with its updated sync token by fetching the latest deposit information
-   * and updating the deposit with new data as necessary.
-   *
-   * @param oldDeposit The deposit object (with possibly outdated sync token) to be relinked.
-   * @return A context-dependent effect `F[Deposit]` containing the updated deposit after relinking.
-   */
-  private def relinkDepositWithPayment(oldDeposit: Deposit): F[Deposit] =
-    depositService.getDeposit(oldDeposit.Id).map(_.SyncToken)
-      .flatMap(syncTkn => depositService.updateDeposit(oldDeposit.copy(SyncToken = syncTkn).toSparseDepositUpdate))
-
 }
 
 object PaymentLinker {
   def apply[F[_] : Async : Parallel](
                                       paymentService: PaymentService[F],
-                                      depositService: DepositService[F],
                                       paymentsProvider: UnappliedPaymentsProvider[F],
                                       isDryRun: Boolean,
-                                      csvLogger: PaymentLinkerCsvLogger[F],
-                                      depositLogger: DepositLogger[F]): PaymentLinker[F] =
-    new PaymentLinkerInterpreter[F](paymentService, depositService, paymentsProvider, isDryRun, csvLogger, depositLogger)
+                                      csvLogger: PaymentLinkerCsvLogger[F]): PaymentLinker[F] =
+    new PaymentLinkerInterpreter[F](paymentService, paymentsProvider, isDryRun, csvLogger)
 }

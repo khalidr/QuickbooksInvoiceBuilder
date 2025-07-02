@@ -1,0 +1,1562 @@
+{
+  "logs": [
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1332518575",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388896660",
+          "TX_AMOUNT": "2330.0000000",
+          "ADDITIONAL_INFO": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"rethink\":false,\"accountantName\":\"Dana Kirkland\"}",
+          "AUDIT_ID": "99958949",
+          "DOC_NUM": "1815",
+          "CONTEXT_INFORMATION": "{\"intuitTid\":\"1-6635d9cb-0d7edc365cc9cea158c0a64e\",\"locale\":\"US\",\"userAgent\":\"V3DotNetSDK4.0.0.0\",\"remoteAddress\":\"203.0.113.14\",\"span\":null,\"trace\":null,\"originalAssetId\":null,\"originalAssetAlias\":null,\"qboAuditEnabled\":true,\"language\":\"en\"}",
+          "TX_NAME": "Curtis Brennan",
+          "ACTION_TYPE_ID": "5",
+          "ELEMENTID": "7577",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2017-09-26",
+          "op_type": "I",
+          "AUDIT_DATE_TIME": "2024-05-03 23:46:36",
+          "APP_ASSET_ID": "3821321876121796053",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "LAST_MODIFIED_UTC": "2024-05-04 06:46:36.296000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "DELETE",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "1-6635d9cb-0d7edc365cc9cea158c0a64e",
+        "isGroup": false,
+        "idempotenceKey": "25_audit_5d379355ca6b73ee5d50684658053d8d",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2024-05-04T06:46:36.296Z",
+        "updatedDate": "2024-05-04T06:46:36.296Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388896660",
+        "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Dana Kirkland\",\"accountantName\":\"Dana Kirkland\"}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "ELEMENTID": "7577",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "createdByUserId": "1388896660",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:45:06Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 0.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "HAS_BEEN",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 5,
+            "accountReceivablePaidState": "HAS_BEEN",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "AUDIT_DATE_TIME": "2018-02-13 18:45:06",
+          "AUDIT_ID": "0000000000-7577-0-0-1518576306",
+          "op_ts": "2018-02-13 18:45:06.000000",
+          "LAST_MODIFIED_UTC": "2018-02-14 02:45:06.000000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info_system",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:45:06.000Z",
+        "updatedDate": "2018-02-14T02:45:06.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "ELEMENTID": "7577",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "createdByUserId": "1388896660",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:44:15Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 780.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 780.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 4,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "AUDIT_DATE_TIME": "2018-02-13 18:44:15",
+          "AUDIT_ID": "0000000000-7577-1-0-1518576255",
+          "op_ts": "2018-02-13 18:44:15.000000",
+          "LAST_MODIFIED_UTC": "2018-02-14 02:44:15.000000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info_system",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:44:15.000Z",
+        "updatedDate": "2018-02-14T02:44:15.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "ELEMENTID": "7577",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "createdByUserId": "1388896660",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:43:46Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 1630.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 1630.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 3,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "AUDIT_DATE_TIME": "2018-02-13 18:43:46",
+          "AUDIT_ID": "0000000000-7577-2-0-1518576226",
+          "op_ts": "2018-02-13 18:43:46.000000",
+          "LAST_MODIFIED_UTC": "2018-02-14 02:43:46.000000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info_system",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:43:46.000Z",
+        "updatedDate": "2018-02-14T02:43:46.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "ELEMENTID": "7577",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "createdByUserId": "1388896660",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:43:23Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 1530.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 1530.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 2,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "AUDIT_DATE_TIME": "2018-02-13 18:43:23",
+          "AUDIT_ID": "0000000000-7577-3-0-1518576203",
+          "op_ts": "2018-02-13 18:43:23.000000",
+          "LAST_MODIFIED_UTC": "2018-02-14 02:43:23.000000000",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info_system",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:43:23.000Z",
+        "updatedDate": "2018-02-14T02:43:23.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "accountant": "{}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1332518575",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388896660",
+          "TX_AMOUNT": "2330.0000000",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "auditId": "2500000002625578695",
+              "createdByUserId": "1388896660",
+              "auditDateTime": "2018-02-13T18:43:14",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:43:14Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 2330.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 2330.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "PRINT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 1,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "ADDITIONAL_INFO": "{\"accountantName\":\"dana@cedarlanestudios. null\",\"firmName\":\"Cedar Lane Recording Studios LLC\",\"firmId\":\"0000000001\"}",
+          "AUDIT_ID": "2500000002625578695",
+          "DOC_NUM": "1815",
+          "op_ts": "2018-02-13 18:43:14.000000",
+          "TX_NAME": "Curtis Brennan",
+          "ACTION_TYPE_ID": "4",
+          "ELEMENTID": "7577",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2017-09-26 00:00:00",
+          "AUDIT_DATE_TIME": "2018-02-13 18:43:14",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "EDIT",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:43:14.000Z",
+        "updatedDate": "2018-02-14T02:43:14.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388896660",
+        "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Cedar Lane Recording Studios LLC\",\"accountantName\":\"dana@cedarlanestudios. null\"}"
+      }
+    },
+    {
+      "what": {
+        "defaultEventDescription": "",
+        "entity": {
+          "AGENT_ID": "1332518575",
+          "TX_TYPE_ID": "4",
+          "LIST_TYPE_ID": "7",
+          "USER_ID": "1388896660",
+          "TX_AMOUNT": "2330.0000000",
+          "TRANSACTION": {
+            "date": "2017-09-26",
+            "homeAmount": 2330.0,
+            "metadata": {
+              "auditId": "2500000002625578187",
+              "createdByUserId": "1388896660",
+              "auditDateTime": "2018-02-13T18:42:27",
+              "created": "2018-02-14T02:42:27Z",
+              "modifiedByAppId": "System",
+              "modified": "2018-02-14T02:42:27Z",
+              "createdByAppId": "System",
+              "modifiedByUserId": "1388896660"
+            },
+            "addresses": [],
+            "customFields": [],
+            "tagIds": [],
+            "shippingInfo": {},
+            "dueDate": "2017-09-26",
+            "externalTransactionReferences": [],
+            "type": "INVOICE",
+            "isModifiedInClosedPeriod": false,
+            "balance": 2330.0,
+            "referenceNumber": "1815",
+            "purchaseOrderInfo": {},
+            "journalEntryInfo": {
+              "isAdjusting": false
+            },
+            "currency": {
+              "currencyType": "USD",
+              "exchangeRate": {
+                "type": "ABSOLUTE",
+                "value": 1.0
+              }
+            },
+            "estimateInfo": {},
+            "voided": false,
+            "id": "7577",
+            "sourceEntityVersion": 5,
+            "lines": [
+              {
+                "homeAmount": 2330.0,
+                "deferred": false,
+                "amount": 2330.0,
+                "netAmount": 0.0,
+                "isModifiedInClosedPeriod": false,
+                "accountReceivablePaidState": "NEEDS_TO_BE",
+                "sequence": 0,
+                "accountId": "82",
+                "lineOrder": 0,
+                "referenceNumber": "1815",
+                "userEnteredAmount": 2330.0,
+                "userEnteredHomeAmount": 2330.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 2330.0
+              },
+              {
+                "homeAmount": -630.0,
+                "deferred": false,
+                "amount": -630.0,
+                "quantity": 18.0,
+                "productId": "296",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 1,
+                "accountId": "139",
+                "lineOrder": 1,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 630.0,
+                "userEnteredHomeAmount": 630.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -420.0,
+                "deferred": false,
+                "amount": -420.0,
+                "quantity": 12.0,
+                "productId": "301",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 2,
+                "accountId": "138",
+                "lineOrder": 2,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 35.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 420.0,
+                "userEnteredHomeAmount": 420.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -500.0,
+                "deferred": false,
+                "amount": -500.0,
+                "quantity": 10.0,
+                "productId": "64",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 3,
+                "accountId": "138",
+                "lineOrder": 3,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 50.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 500.0,
+                "userEnteredHomeAmount": 500.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              },
+              {
+                "homeAmount": -780.0,
+                "deferred": false,
+                "amount": -780.0,
+                "quantity": 13.0,
+                "productId": "67",
+                "netAmount": 0.0,
+                "type": "PRODUCT",
+                "isModifiedInClosedPeriod": false,
+                "sequence": 4,
+                "accountId": "138",
+                "lineOrder": 4,
+                "rate": {
+                  "type": "ABSOLUTE",
+                  "value": 60.0
+                },
+                "otherAccountId": "82",
+                "userEnteredAmount": 780.0,
+                "userEnteredHomeAmount": 780.0,
+                "customerId": "549",
+                "isInventoryCostingLine": false,
+                "currency": {
+                  "currencyType": "USD",
+                  "exchangeRate": {
+                    "type": "ABSOLUTE",
+                    "value": 1.0
+                  }
+                },
+                "taxAmount": 0.0,
+                "isForexGainLossLine": false,
+                "openBalance": 0.0
+              }
+            ],
+            "merchantAccountServiceInfo": {
+              "amount": 0.0
+            },
+            "amount": 2330.0,
+            "deliveryInfo": {
+              "deliveryType": "DONT"
+            },
+            "contactId": "549",
+            "active": true,
+            "nonPostingTransactionInfo": {},
+            "version": 0,
+            "accountReceivablePaidState": "NEEDS_TO_BE",
+            "accountId": "82",
+            "companyId": "0000000000",
+            "salesPrintState": "NEEDS_TO_BE",
+            "customFieldValues": []
+          },
+          "ADDITIONAL_INFO": "{\"accountantName\":\"dana@cedarlanestudios. null\",\"firmName\":\"Cedar Lane Recording Studios LLC\",\"firmId\":\"0000000001\"}",
+          "AUDIT_ID": "2500000002625578187",
+          "DOC_NUM": "1815",
+          "op_ts": "2018-02-13 18:42:27.000000",
+          "TX_NAME": "Curtis Brennan",
+          "ACTION_TYPE_ID": "3",
+          "ELEMENTID": "7577",
+          "TX_CURRENCY_TYPE": "1",
+          "TX_DATE": "2017-09-26 00:00:00",
+          "AUDIT_DATE_TIME": "2018-02-13 18:42:27",
+          "TX_ACCOUNT": "1100 Accounts Receivable",
+          "COMPANY_ID": "0000000000"
+        },
+        "entityType": "audit_info",
+        "eventType": "ADD",
+        "extractedFields": {},
+        "groupEventType": "",
+        "id": "7577",
+        "version": "2",
+        "realmId": "0000000000",
+        "intuitTid": "",
+        "isGroup": false,
+        "idempotenceKey": "audittxn_historic_0000000000_7577_0_1705014496720",
+        "documentIsComplete": "true"
+      },
+      "when": {
+        "createdDate": "2018-02-14T02:42:27.000Z",
+        "updatedDate": "2018-02-14T02:42:27.000Z"
+      },
+      "where": {
+        "deviceId": "",
+        "ipAddress": "",
+        "userAgent": ""
+      },
+      "who": {
+        "userId": "1388896660",
+        "accountant": "{\"firmId\":\"0000000001\",\"firmName\":\"Cedar Lane Recording Studios LLC\",\"accountantName\":\"dana@cedarlanestudios. null\"}"
+      }
+    }
+  ],
+  "pageInfo": {
+    "totalLogs": 7,
+    "startIndex": 0,
+    "size": 100
+  }
+}

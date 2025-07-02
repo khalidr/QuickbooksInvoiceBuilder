@@ -1,11 +1,15 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.{Applicative, Parallel}
 import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.online.Payment.{PaymentId, PaymentLine, PaymentQueryKey, PaymentQueryResponse}
-import com.jcube.quickbooks.model.online.{CustomerRef, Payment, PaymentResponse}
+import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, Payment, PaymentResponse, TxnType}
+import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.{Decoder, Encoder}
+import org.typelevel.log4cats.Logger
+import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.time.LocalDate
 
@@ -24,12 +28,17 @@ trait PaymentService[F[_]] {
   def update(payment: Payment, line: PaymentLine): F[Unit]
 
   def update(payments: List[Payment]): F[Unit]
+
+  def unlinkPaymentsFromInvoices(invoices: List[Invoice]): F[Unit]
 }
 
 object PaymentService {
-  def apply[F[_] : Async](cfg: Config)(implicit decoder: Decoder[PaymentResponse],
+  def apply[F[_] : Async: Parallel](cfg: Config)(implicit decoder: Decoder[PaymentResponse],
                                        queryResponseDecoder: Decoder[PaymentQueryResponse],
                                        encoder: Encoder[Payment]): PaymentService[F] = new RestService[F] with PaymentService[F] {
+
+    private implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
+
     override protected def config: Config = cfg
 
     override def get(id: PaymentId): F[PaymentResponse] = get(cfg.paymentUrl.addPath(id.value))
@@ -56,6 +65,40 @@ object PaymentService {
     }
 
     override def update(payments: List[Payment]): F[Unit] = payments.traverse(update).void
+
+    /**
+     * Unlinks payments from the provided list of invoices.
+     * For each invoice, attempts to find and unlink any associated payments.
+     * Logs actions and errors as appropriate.
+     *
+     * @param invoices A list of invoices from which payments should be unlinked.
+     * @return An effectful computation yielding Unit when all unlink operations are complete.
+     */
+    override def unlinkPaymentsFromInvoices(invoices: List[Invoice]): F[Unit] = {
+      invoices.safeParTraverse(3) { invoice =>
+        invoice.Id match {
+          case Some(invoiceId) =>
+            if (invoice.LinkedTxn.isEmpty) {
+              logger.info(s"No linked transactions found for invoice ${invoice.DocNumber.value}, skipping unlinking payments.")
+            } else
+              invoice.LinkedTxn.map { linkedTxn =>
+                if (linkedTxn.TxnType == TxnType.Payment) {
+                  get(PaymentId(linkedTxn.TxnId)).flatMap { case PaymentResponse(payment, _) =>
+                    val withoutLinkedInvoice = payment.Line.filterNot(_.LinkedTxn.exists(linkedTxn => linkedTxn.TxnType == TxnType.Invoice && linkedTxn.TxnId == invoiceId.value))
+                    val updatedPayment = payment.copy(Line = withoutLinkedInvoice)
+
+                    if (payment.Line != withoutLinkedInvoice) {
+                      update(updatedPayment) >> logger.info(s"Unlinking payment ${payment.Id.value} from invoice ${invoice.DocNumber.value}")
+                    } else {
+                      logger.info(s"No linked invoice found for payment ${payment.Id.value}, skipping unlinking.")
+                    }
+                  }
+                } else Applicative[F].unit
+              }.sequence.map(_ => ())
+          case None => logger.warn(s"Invoice ID is empty for invoice ${invoice.DocNumber.value}, skipping unlinking payments.") >> Applicative[F].unit
+        }
+      }.map(_.void)
+    }
   }
 }
 

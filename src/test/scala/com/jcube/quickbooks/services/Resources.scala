@@ -23,4 +23,8 @@ object Resources {
   lazy val deletedSingleAuditJson: String = Using.resource(Source.fromResource("DeletedSingleAudit.json")) { s =>
     s.getLines().mkString("\n")
   }
+
+  lazy val r_1815_auditJson: String = Using.resource(Source.fromResource("R_1815_audit.json")) { s =>
+    s.getLines().mkString("\n")
+  }
 }

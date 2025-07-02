@@ -2,22 +2,25 @@ package com.jcube.quickbooks
 
 import cats.effect.std.Semaphore
 import cats.effect.{IO, IOApp}
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toTraverseOps}
 import cats.syntax.either._
+import com.jcube.quickbooks.model.audit.AuditRecord
+import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId}
-import com.jcube.quickbooks.model.{Config, GeneralError}
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId, TxnType}
+import com.jcube.quickbooks.model.{AppError, Config, GeneralError}
 import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
-import com.jcube.quickbooks.reporting.{DepositLogger, InvoiceCsvLogger, ParseInvoiceCsv, PaymentLinkerCsvLogger}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, DepositService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentMatcherInterpreter}
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
-import java.nio.file.Paths
+import java.nio.file.{Path, Paths}
 import scala.io.Source
 import scala.sys.exit
 import scala.util.Using
@@ -103,17 +106,26 @@ object FromInvoiceCsv extends IOApp.Simple {
 }
 
 object LinkPaymentsMain extends IOApp.Simple {
-  println("Enter invoice csv file path:")
-  private val pathStr = scala.io.StdIn.readLine()
-  private val path = Paths.get(pathStr)
+  println("This program will link payments to invoices based on the invoice csv file provided.")
+  println("Enter invoice csv file path <press enter for the default> :")
+
+  private val defaultPath = "logs/run_december_4/invoices.both_runs_filtered.csv"
+  private val maybePathString = Option(scala.io.StdIn.readLine())
+  private val path = maybePathString.map(Paths.get(_)).getOrElse(Paths.get(defaultPath))
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
     exit()
   }
 
-  println("Run in DryRun mode? (y/n)")
+  println("Enter customer Id to filter <press enter to process all>:")
+  private val maybeCustomerId = Option(scala.io.StdIn.readLine())
 
+  println("Enter the path to the audit records json file <press enter to accept default location>:")
+  private val jsonPathStr = scala.io.StdIn.readLine()
+  private val auditRecordsJson:Path = if(jsonPathStr.trim.isEmpty || jsonPathStr.trim.isBlank) Paths.get("logs/auditlog_json.txt") else Paths.get(jsonPathStr)
+
+  println("Run in DryRun mode? (y/n)")
   private val dryRun = scala.io.StdIn.readLine().toLowerCase == "y"
 
   implicit val logger: Logger[IO] = Slf4jLogger.getLogger[IO]
@@ -124,8 +136,12 @@ object LinkPaymentsMain extends IOApp.Simple {
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
+      filteredReportLines = maybeCustomerId match {
+        case Some(customerId) if customerId.nonEmpty => reportLines.filter(_.customer.value == customerId)
+        case _ => reportLines
+      }
       paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
-      reportingLinesWithInvoices = reportLines.distinctBy(_.auditId).filter(_.success)
+      reportingLinesWithInvoices = filteredReportLines.distinctBy(_.auditId).filter(_.success)
       maybeInvoiceWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
           def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
@@ -146,11 +162,74 @@ object LinkPaymentsMain extends IOApp.Simple {
           }
         }
       paymentService = PaymentService[IO](config)
-      paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
-      depositLogger = DepositLogger[IO]()
-      depositService = DepositService[IO](config)
-      paymentLinker = PaymentLinker(paymentService,depositService, paymentProvider, dryRun, paymentLinkerCsvLogger, depositLogger)
-      _ <- paymentLinker.linkPaymentsToInvoices(maybeInvoiceWithAuditIds.flatMap(_.invoice))
+      //paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
+      auditRecords <- loadAuditRecords(auditRecordsJson, config.dateRange).liftTo[IO]
+      paymentProvider = UnappliedPaymentsProvider(paymentService, auditRecords)
+      paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
+      _ <- paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(maybeInvoiceWithAuditIds)
+    } yield ()
+
+  //"logs/auditlog_json.txt"
+  private def loadAuditRecords(auditRecordsPath: Path, range: DateRange): Either[AppError, Map[AuditId, List[AuditRecord]]] = {
+    val auditRecordsOrError = LoadAuditRecords(auditRecordsPath)
+
+    for {
+      auditRecords <- auditRecordsOrError
+      _ <- auditRecordsOrError.leftMap { e =>
+        println(s"Error loading audit records from file $auditRecordsPath: ${e.getMessage}")
+        exit()
+      }
+      filtered = auditRecords.filter(_.logs.size != 100)
+
+    } yield {
+      filtered
+        .flatMap(_.logs)
+        .distinct // there are indeed duplicates
+        .filterNot(_.what.eventType.contains(DELETE))
+        .groupBy(_.what.id)
+        .view.mapValues(_.sortBy(record => record.when.createdDate.toInstant))
+        .toMap
+    }
+  }
+}
+
+object UnlinkPaymentsFromInvoices extends IOApp.Simple {
+  println("This will unlink payments from invoices based on the provided invoice csv file.")
+  println("Enter invoice csv file path:")
+  private val pathStr = scala.io.StdIn.readLine()
+  private val path = Paths.get(pathStr)
+
+  if (!path.toFile.exists()) {
+    println(s"file $path does not exist")
+    exit()
+  }
+
+  override def run: IO[Unit] =
+    for {
+      config <- Config.load().liftTo[IO]
+      reportLines <- ParseInvoiceCsv[IO](path)
+      invoiceSvc = InvoiceService[IO](config)
+      reportingLinesWithInvoices = reportLines.filter(_.success)
+      docNumbers = reportingLinesWithInvoices.map(_.docNumber).distinct
+      paymentService = PaymentService[IO](config)
+      invoices <- docNumbers.traverse { docNumber =>
+        invoiceSvc.getByDocNumber(docNumber).flatMap {
+          case Some(invoice) => IO.pure(invoice)
+          case None => GeneralError(s"Invoice with docNumber ${docNumber.value} not found.").raiseError[IO, Invoice]
+        }
+      }
+      _ <- paymentService.unlinkPaymentsFromInvoices(invoices)
+      _ <- docNumbers.traverse { docNumber =>
+        invoiceSvc.getByDocNumber(docNumber).flatMap {
+          case Some(invoice) =>
+        invoice.LinkedTxn.filter(_.TxnType == TxnType.Payment).foreach { linkedTxn =>
+          println(s"There are still linked payments for invoice: ${invoice.DocNumber.value}, invoice : ${invoice.Id.getOrElse("N/A")}, linked payment: ${linkedTxn.TxnId}")
+        }
+
+            IO.pure(invoice)
+          case None => GeneralError(s"Invoice with docNumber ${docNumber.value} not found.").raiseError[IO, Invoice]
+        }
+      }
     } yield ()
 }
 
@@ -224,4 +303,27 @@ object LoadInvoicesFromFile extends IOApp.Simple {
       }
     } yield ()
 }
+
+//object SaveAuditLogsForInvoices extends IOApp.Simple {
+//
+//  override def run: IO[Unit] = {
+//    for {
+//      config <- Config.load().liftTo[IO]
+//      reportLines <- ParseInvoiceCsv[IO](Paths.get("logs/run_december_4/invoices.both_runs_filtered.csv"))
+//      auditService = AuditRecordService[IO](config, new NoopInvoiceLogger)
+//      invoiceIds = reportLines.flatMap(_.invoiceId) // invoiceIds are used as the auditIds
+//      auditIds = invoiceIds.map(invId => AuditId(invId.value))
+//      auditRecords <- auditService.getAuditRecords(AuditIds(None, auditIds), config.dateRange.upperBound).map(_._2)
+//    } yield {
+//      val destination = Paths.get("logs/run_december_4/all_audit_records.log")
+//      println(s"Writing ${auditRecords.size} audit records to $destination")
+//      auditRecords.map { auditLogs =>
+//        /*val jsonString = auditLogs.asJson.noSpaces
+//        Files.write(destination, jsonString.getBytes)*/
+//      }
+//    }
+//  }
+//}
+
+
 

@@ -62,6 +62,6 @@ object Config {
       Config(RealmId(realm), auth, cookie, baseUrl, auditUrl, itemUrl, accountUrl, invoiceUrl, paymentUrl, batchUrl, queryUrl, depositUrl, BatchSize(batchSize), DateRange(fromDate, toDate))
     }
 
-    errorOr.leftMap(LoadError)
+    errorOr.leftMap(LoadError(_))
   }
 }

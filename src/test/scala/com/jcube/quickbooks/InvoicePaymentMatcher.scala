@@ -1,4 +1,4 @@
-package example
+package com.jcube.quickbooks
 
 object PaymentApplication {
 

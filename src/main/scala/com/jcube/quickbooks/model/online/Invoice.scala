@@ -1,6 +1,5 @@
 package com.jcube.quickbooks.model.online
 
-
 import cats.implicits.{catsSyntaxEitherId, catsSyntaxOptionId}
 import com.jcube.quickbooks.model.online.DetailType.Other
 import com.jcube.quickbooks.model.online.Invoice.{AccountRef, DocNumber, InvoiceId}
@@ -15,7 +14,7 @@ import io.estatico.newtype.macros.newtype
 import java.time.{LocalDate, ZonedDateTime}
 
 case class Invoice(
-                                        SyncToken: Option[String],
+                    SyncToken: Option[String],
                     Id: Option[InvoiceId],
                     DocNumber: DocNumber,
                     Line: List[Line],
@@ -25,6 +24,7 @@ case class Invoice(
                     BillEmail: Option[BillEmail],
                     TxnDate: Option[LocalDate],
                     Balance: Option[Double],
+                    LinkedTxn: List[LinkedTxn]
                   )
 
 
@@ -38,6 +38,7 @@ case class CurrencyRef(
                         value: String,
                         name: String
                       )
+
 object CurrencyRef {
   implicit val decoder: Decoder[CurrencyRef] = deriveDecoder
   implicit val encoder: Encoder[CurrencyRef] = deriveEncoder
@@ -237,12 +238,14 @@ object Invoice {
     BillEmail = clientEmail,
     TxnDate = txnDate,
     SyncToken = None,
-    Balance = None
+    Balance = None,
+    LinkedTxn = List.empty[LinkedTxn]
   )
 
   case class AccountRef(
                          value: Option[String]
                        )
+
   object AccountRef {
     implicit val encoder: Encoder[AccountRef] = deriveEncoder
     implicit val decoder: Decoder[AccountRef] = deriveDecoder
@@ -281,7 +284,7 @@ object InvoiceResponse {
 case class InvoiceQueryResponse(QueryResponse: Option[QueryResponse])
 
 object InvoiceQueryResponse {
-  case class QueryResponse(Invoice:Option[List[Invoice]])
+  case class QueryResponse(Invoice: Option[List[Invoice]])
 
   implicit val qrDecoder: Decoder[QueryResponse] = deriveDecoder
   implicit val qrEncoder: Encoder[QueryResponse] = deriveEncoder

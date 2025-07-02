@@ -19,7 +19,7 @@ case class GeneralError(msg: String) extends AppError(msg.some, none)
 
 case class RestClientError(url: Uri, msg: String, cause: Option[Throwable], status: StatusCode) extends AppError(Some(s"url: $url status: $status $msg"), cause)
 
-case class LoadError(msg: String) extends AppError(Some(msg), none)
+case class LoadError(msg: String, cause: Option[Throwable] = None) extends AppError(Some(msg), cause)
 
 case class CsvParseError(msg: String) extends AppError(Some(msg), None)
 

@@ -23,7 +23,7 @@ object ParseInvoiceCsv {
       Either.fromOption(url.paramsMap.get(param), CsvParseError(s"param $param not found in url $url"))
 
     def reportLines = Using.resource(Source.fromFile(path.toFile)) { source =>
-      source.getLines().drop(1).toList.traverse { line =>
+      source.getLines().drop(1).toList.filterNot(_.isBlank).traverse { line =>
         val Array(customerUrlStr, auditUrlStr, docNumberStr, maybeInvoice, success, maybeRetryStr, maybeError, _) = line.split(",")
 
         for {

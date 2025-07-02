@@ -222,6 +222,8 @@ private class InvoiceCsvFileInterpreter[F[_] : Async : Parallel](path: Path,
   }
 }
 
+private class AuditLogBackupInterpreter[F]
+
 object InvoiceETL {
 
   case class InvoiceDateRange(min: LocalDate, max: LocalDate)
@@ -274,4 +276,12 @@ object InvoiceETL {
                                                  invoiceTransactionDateRange: Option[DateRange]
                                                 ): InvoiceETL[F] =
     new InvoiceCsvFileInterpreter[F](path, config, itemService, accountService, invoiceService, auditRecordService, taxCodeService, taxRateService, csvLogger, invoiceTransactionDateRange)
+
+  def forAuditBackup[F[_]: Async : Parallel](itemService: ItemService[F],
+                                             accountService: AccountService[F],
+                                             invoiceService: InvoiceService[F],
+                                             auditRecordService: AuditRecordService[F],
+                                             taxCodeService: TaxCodeService[F],
+                                             taxRateService: TaxRateService[F],
+                                             csvLogger: InvoiceCsvLogger[F] ): InvoiceETL[F] = ???
 }

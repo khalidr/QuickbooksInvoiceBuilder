@@ -3,14 +3,13 @@ package com.jcube.quickbooks.model.online
 import cats.MonadThrow
 import cats.implicits.toFunctorOps
 import cats.syntax.option._
+import com.jcube.quickbooks.model.GeneralError
 import com.jcube.quickbooks.model.online.Invoice.InvoiceId
-import com.jcube.quickbooks.model.online.Payment.{NameValuePair, LinkedTxn, PaymentId, PaymentLine, TxnType}
-import com.jcube.quickbooks.model.{GeneralError, safeEnumCirceDecoder}
-import enumeratum.{CirceEnum, Enum, EnumEntry}
+import com.jcube.quickbooks.model.online.Payment.{NameValuePair, PaymentId, PaymentLine}
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, HCursor, Json, JsonObject}
 import io.estatico.newtype.macros.newtype
-
+import com.jcube.quickbooks.model.online.{LinkedTxn => PaymentLinkedTxn}
 import java.time.{LocalDate, ZonedDateTime}
 
 case class Payment(
@@ -27,7 +26,7 @@ case class Payment(
                     sparse: Option[Boolean],
                     Id: PaymentId,
                     SyncToken: Option[String],
-                    MetaData: Option[Json],
+                    MetaData: Option[MetaData],
                     TxnDate: Option[LocalDate],
                     CurrencyRef: Option[CurrencyRef],
                     Line: List[PaymentLine],
@@ -39,7 +38,7 @@ case class Payment(
   def withLinkedInvoice[F[_] : MonadThrow](invoiceId: InvoiceId): F[Payment] =
     for {
       unappliedAmt <- UnappliedAmt.liftTo[F](GeneralError(s"UnappliedAmount is empty for Payment $Id"))
-    } yield this.copy(Line = this.Line :+ PaymentLine(unappliedAmt, List(Payment.LinkedTxn(invoiceId.value, TxnType.Invoice))))
+    } yield this.copy(Line = this.Line :+ PaymentLine(unappliedAmt, List(PaymentLinkedTxn(invoiceId.value, TxnType.Invoice))))
 
   val isLinkedToInvoice: Boolean = Line.exists(_.LinkedTxn.nonEmpty)
 }
@@ -67,30 +66,6 @@ object Payment {
   object PaymentLine {
     implicit val decoder: Decoder[PaymentLine] = deriveDecoder
     implicit val encoder: Encoder[PaymentLine] = deriveEncoder
-  }
-
-  case class LinkedTxn(TxnId: String, TxnType: Payment.TxnType, TxnLineId: Option[String] = None)
-
-  object LinkedTxn {
-    implicit val decoder: Decoder[LinkedTxn] = deriveDecoder
-    implicit val encoder: Encoder[LinkedTxn] = deriveEncoder[LinkedTxn].mapJson(_.dropNullValues)
-  }
-
-  sealed abstract class TxnType extends EnumEntry
-
-  object TxnType extends Enum[TxnType] with CirceEnum[TxnType] {
-
-    case object Invoice extends TxnType
-
-    case object Payment extends TxnType
-
-    case object Deposit extends TxnType
-
-    case class Other(value: String) extends TxnType
-
-    override implicit val circeDecoder: Decoder[TxnType] = safeEnumCirceDecoder(TxnType, Other.apply)
-
-    override def values: IndexedSeq[TxnType] = findValues
   }
 
   // used to update payments

@@ -3,19 +3,20 @@ package com.jcube.quickbooks.services
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
 import com.github.tomakehurst.wiremock.client.WireMock.{containing, equalToJson, okJson, urlEqualTo}
-import com.jcube.quickbooks.model.Config
 import com.jcube.quickbooks.model.audit.AuditRequest.AuditRequestOffset.Zero
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.AuditRequest.{AuditRequestOffset, DateRange}
 import com.jcube.quickbooks.model.audit.What.AuditId
-import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest, TransactionType}
-import com.jcube.quickbooks.reporting.InvoiceCsvLogger
+import com.jcube.quickbooks.model.audit.{AuditRecords, AuditRequest, TransactionLineType, TransactionType}
+import com.jcube.quickbooks.model.{Config, TaxCodeId}
+import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv}
 import com.jcube.quickbooks.services.AuditRecordServiceSpec.responseJson
 import com.jcube.quickbooks.services.Resources.{deletedSingleAuditJson, singleAuditJson}
 import io.circe.literal.JsonStringContext
 import io.circe.syntax.EncoderOps
 import org.scalatest.OptionValues.convertOptionToValuable
 
+import java.nio.file.Paths
 import java.time.ZonedDateTime
 
 class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
@@ -42,7 +43,7 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
     {
       for {
         ids <- service.getDeletedRecordIds(offset = Zero)
-        record <- service.getDeletedRecord(ids.auditIds.head, dateRange.upperBound)
+        record <- service.getAuditRecord(ids.auditIds.head, dateRange.upperBound)
       } yield record
     }.asserting { maybeRecord =>
       maybeRecord.value.logs should not be empty
@@ -70,7 +71,7 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
     {
       for {
         ids <- service.getDeletedRecordIds(offset = Zero)
-        record <- service.getDeletedRecord(ids.auditIds.head, dateRange.upperBound)
+        record <- service.getAuditRecord(ids.auditIds.head, dateRange.upperBound)
       } yield record
     }.asserting { maybeRecord =>
       maybeRecord.value.logs.flatMap(_.what.entity.TRANSACTION.flatMap(_.`type`)).distinct should (be (List(TransactionType.INVOICE)) or be (empty))
@@ -81,13 +82,65 @@ class AuditRecordServiceSpec extends AsyncUnitSpec with WireMockSupport {
     val cfg = Config.load().value
     val logger = mock[InvoiceCsvLogger[IO]]
 
-    AuditRecordService[IO](cfg, logger).getDeletedRecord(AuditId("14828"), ZonedDateTime.now()).asserting { rec =>
+    AuditRecordService[IO](cfg, logger).getAuditRecord(AuditId("14828"), ZonedDateTime.now()).asserting { rec =>
       rec.value.logs.size shouldBe 6
     }
   }
 
   it should "parse an AuditLog response" in {
-    responseJson.as[AuditRecords].value.pageInfo.totalLogs shouldBe 5
+    val auditRecords = responseJson.as[AuditRecords].value
+    auditRecords.pageInfo.totalLogs shouldBe 5
+
+    println(auditRecords.asJson)
+    succeed
+  }
+
+  it should "parse" in {
+
+    val product: TransactionLineType = TransactionLineType.PRODUCT
+    val taxCodeId = TaxCodeId("abc")
+
+    //println(product.asJson(TransactionLineType.circeEncoder))
+
+    println(taxCodeId.asJson)
+
+    succeed
+
+  }
+
+  it should "load audit logs" in {
+    val auditRecordsOrError = LoadAuditRecords(Paths.get("logs/auditlog_json.txt"))
+    val invoicesOrError = ParseInvoiceCsv[IO](Paths.get("logs/run_december_4/invoices.both_runs_filtered.csv"))
+
+
+
+    val rightValue = auditRecordsOrError.value
+    val filtered = rightValue.filter(_.logs.size != 100)
+
+    val records = filtered
+      .flatMap(_.logs)
+      .filter(_.what.entity.DOC_NUM.nonEmpty)
+      .distinct // there are indeed duplicates
+      .filterNot(_.what.eventType.contains(DELETE))
+    val auditRecordsByAuditId = records
+      .groupBy(_.what.id)
+
+    for {
+      reportLines <- invoicesOrError
+      auditIds = reportLines.filter(_.success).map(_.auditId).distinct
+      auditRecords = auditRecordsByAuditId.view.filterKeys(auditIds.contains).toMap
+    } yield {
+      val xx = records.count(xx => xx.what.entity.ELEMENTID.isEmpty) //0
+      val withLinks = auditRecords.view.mapValues(_.flatMap(_.what.entity.TRANSACTION.flatMap(_.links))).filter(_._2.nonEmpty).toMap
+
+      val creditMemo = auditRecords.flatMap(x => x._2.find(_.what.entity.TRANSACTION.exists(_.`type`.contains(TransactionType.Other("CREDIT_MEMO"))))) //CREDIT_MEMO
+      val x = auditRecords.flatMap(_._2.flatMap(_.what.entity.TRANSACTION.flatMap(_.`type`))).toList.distinct //INVOICE, RECEIVED_PAYMENT, Other(CREDIT_MEMO)
+      println(x.map(_.entryName).mkString(", "))
+      auditRecords should not be empty
+    }
+
+
+//auditRecordsByAuditId.filter(_._2.filter(_.what.entity.TRANSACTION.l))
   }
 }
 
