@@ -18,7 +18,7 @@ trait PaymentLinker[F[_]] {
    * @param invoices A list of invoices to which payments need to be linked.
    * @return Returns a list of InvoiceAndPayments objects where each invoice includes its linked payments.
    */
-  def linkPaymentsToInvoices(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]]
+  def linkPaymentsToInvoicesUsingBalanceAmount(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]]
 
   def linkPaymentsToInvoicesUsingAuditRecord(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]]
 }
@@ -31,7 +31,7 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
                                                        ) extends PaymentLinker[F] {
   private val logger: Logger[F] = Slf4jLogger.getLogger[F]
 
-  def linkPaymentsToInvoices(invoicesWithAuditId: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]] =
+  def linkPaymentsToInvoicesUsingBalanceAmount(invoicesWithAuditId: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]] =
     for {
       invoicesWithMatchingUnappliedPayments <- paymentsProvider.findUnappliedPaymentsByInvoiceBalance(invoicesWithAuditId)
       paymentsLinkedToInvoices <- invoicesWithMatchingUnappliedPayments.traverse { case invoiceAndPayments@InvoiceAndPayments(invoice, payments) =>

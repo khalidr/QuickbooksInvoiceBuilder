@@ -6,3 +6,4 @@
 /project/build.properties
 *.iml
 *.sc
+*.log

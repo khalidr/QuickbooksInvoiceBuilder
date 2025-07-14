@@ -125,6 +125,23 @@ object LinkPaymentsMain extends IOApp.Simple {
   private val jsonPathStr = scala.io.StdIn.readLine()
   private val auditRecordsJson:Path = if(jsonPathStr.trim.isEmpty || jsonPathStr.trim.isBlank) Paths.get("logs/auditlog_json.txt") else Paths.get(jsonPathStr)
 
+  println("filter docNumbers in the csv file <enter file name or press enter to skip>:")
+  private val filterDocNumbersFile = scala.io.StdIn.readLine().trim match {
+    case "" => None
+    case fileName => Some(Paths.get(fileName))
+  }
+
+  println(s"Choose algorithm to link payments to invoices:")
+  println("1. Link payments using Audit Records")
+  println("2. Link payments using balance of invoices")
+
+  private val choice = scala.io.StdIn.readLine().toIntOption.getOrElse {
+    println("Invalid choice. Please enter 1 or 2.")
+    exit()
+  }
+
+  private val linkUsingAuditRecords = choice == 1
+
   println("Run in DryRun mode? (y/n)")
   private val dryRun = scala.io.StdIn.readLine().toLowerCase == "y"
 
@@ -136,12 +153,20 @@ object LinkPaymentsMain extends IOApp.Simple {
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
-      filteredReportLines = maybeCustomerId match {
+      reportLinesFilteredByCustomer = maybeCustomerId match {
         case Some(customerId) if customerId.nonEmpty => reportLines.filter(_.customer.value == customerId)
         case _ => reportLines
       }
+      reportLinesFilterdByDocNumbers = filterDocNumbersFile match {
+        case Some(file) if file.toFile.exists() =>
+          val docNumbers = Using.resource(Source.fromFile(file.toFile)) { source =>
+            source.getLines().toList.map(_.trim).filter(_.nonEmpty).map(docNumber => Invoice.DocNumber(docNumber))
+          }
+          reportLinesFilteredByCustomer.filter(line => docNumbers.contains(line.docNumber))
+        case _ => reportLinesFilteredByCustomer
+      }
       paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
-      reportingLinesWithInvoices = filteredReportLines.distinctBy(_.auditId).filter(_.success)
+      reportingLinesWithInvoices = reportLinesFilterdByDocNumbers.distinctBy(_.auditId).filter(_.success)
       maybeInvoiceWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
           def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
@@ -166,7 +191,7 @@ object LinkPaymentsMain extends IOApp.Simple {
       auditRecords <- loadAuditRecords(auditRecordsJson, config.dateRange).liftTo[IO]
       paymentProvider = UnappliedPaymentsProvider(paymentService, auditRecords)
       paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
-      _ <- paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(maybeInvoiceWithAuditIds)
+      _ <- if(linkUsingAuditRecords) paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(maybeInvoiceWithAuditIds) else paymentLinker.linkPaymentsToInvoicesUsingBalanceAmount(maybeInvoiceWithAuditIds)
     } yield ()
 
   //"logs/auditlog_json.txt"
