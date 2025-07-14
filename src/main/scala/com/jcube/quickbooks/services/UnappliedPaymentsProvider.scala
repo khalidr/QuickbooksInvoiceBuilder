@@ -36,8 +36,6 @@ trait UnappliedPaymentsProvider[F[_]] {
 object UnappliedPaymentsProvider {
   case class AuditPayment(id: AuditId, amount: Double, date: LocalDateTime)
 
-  private case class DiscountLine(date: LocalDateTime, line: Line)
-
   // auditRecords are for a specific auditId
   def apply[F[_]: Async : MonadThrow: Parallel ](paymentService: PaymentService[F],
                                       auditRecords: Map[AuditId, List[AuditRecord]]): UnappliedPaymentsProvider[F] = new UnappliedPaymentsProvider[F] {
@@ -146,7 +144,7 @@ object UnappliedPaymentsProvider {
           unapplied.MetaData.map(_.CreateTime).exists { date =>
           val paymentDate = date.toLocalDateTime.truncatedTo(ChronoUnit.MINUTES)
           val auditDate = detected.date.truncatedTo(ChronoUnit.MINUTES)
-          paymentDate == auditDate || (auditDate.isAfter(paymentDate) && auditDate.isBefore(paymentDate.plusMinutes(1))) // Allow for a 1-minute window
+          paymentDate == auditDate || (auditDate.isAfter(paymentDate) && paymentDate.isBefore(auditDate.plusMinutes(1))) // Allow for a 1-minute window
         }
       }
     }

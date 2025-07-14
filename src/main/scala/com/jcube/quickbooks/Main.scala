@@ -109,9 +109,9 @@ object LinkPaymentsMain extends IOApp.Simple {
   println("This program will link payments to invoices based on the invoice csv file provided.")
   println("Enter invoice csv file path <press enter for the default> :")
 
-  private val defaultPath = "logs/run_december_4/invoices.both_runs_filtered.csv"
-  private val maybePathString = Option(scala.io.StdIn.readLine())
-  private val path = maybePathString.map(Paths.get(_)).getOrElse(Paths.get(defaultPath))
+  private val defaultPath = "logs/run_december_4/invoices.all_restored.csv"
+  private val pathStr = scala.io.StdIn.readLine()
+  private val path = Paths.get(if(pathStr.isBlank)defaultPath else pathStr)
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
