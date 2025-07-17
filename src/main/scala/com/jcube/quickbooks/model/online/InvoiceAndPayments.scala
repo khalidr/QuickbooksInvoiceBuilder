@@ -4,7 +4,7 @@ import com.jcube.quickbooks.services.UnappliedPaymentsProvider.AuditPayment
 
 case class InvoiceAndPayments(invoice: Invoice, payments: List[Payment]) {
   private val totalPayments: Double = payments.flatMap(_.UnappliedAmt).sum
-  val balancePaidInFull: Boolean = invoice.Balance.contains(totalPayments)
+  val balancePaidInFull: Boolean = invoice.Balance.exists(totalPayments >= _)
   val paymentsLinked: Boolean = payments.exists(_.isLinkedToInvoice)
 }
 

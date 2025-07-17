@@ -27,4 +27,26 @@ object Resources {
   lazy val r_1815_auditJson: String = Using.resource(Source.fromResource("R_1815_audit.json")) { s =>
     s.getLines().mkString("\n")
   }
+
+  object Customer845 {
+    lazy val r_1961_auditJson: String = Using.resource(Source.fromResource("customer845/auditRecord_R1961.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+
+    lazy val r_1870_auditJson: String = Using.resource(Source.fromResource("customer845/auditRecord_R1870.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+
+    lazy val customer845UnappliedPaymentJson: String = Using.resource(Source.fromResource("customer845/customer845_unappliedPayments.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+
+    lazy val invoice39542Json: String = Using.resource(Source.fromResource("customer845/invoice_39542.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+
+    lazy val invoice39608Json:String  = Using.resource(Source.fromResource("customer845/invoice_39608.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+  }
 }

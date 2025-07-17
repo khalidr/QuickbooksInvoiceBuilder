@@ -1,16 +1,20 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.IO
+import com.github.tomakehurst.wiremock.client.WireMock
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, any, anyUrl, equalTo, okJson, urlPathEqualTo}
+import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords}
+import com.jcube.quickbooks.model.online.{Invoice, InvoiceResponse, InvoiceWithAuditId}
 import com.jcube.quickbooks.services.UnappliedPaymentsProvider.AuditPayment
-import com.jcube.quickbooks.services.UnappliedPaymentsProviderSpec.{auditRecords, auditRecordsWithBalanceIncrease, auditRecordsWithDiscounts}
+import com.jcube.quickbooks.services.UnappliedPaymentsProviderSpec.{auditRecordR1870, auditRecordR1961, auditRecords, auditRecordsWithBalanceIncrease, auditRecordsWithDiscounts, invoice39542, invoice39608}
 import io.circe.generic.auto._
 import io.circe.literal.JsonStringContext
 import io.circe.parser
 import io.circe.syntax.EncoderOps
 import org.scalatest.EitherValues
-import sttp.model.Uri
+import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
 import java.time.LocalDateTime
 import scala.io.Source
@@ -34,6 +38,49 @@ class UnappliedPaymentsProviderSpec extends AsyncUnitSpec with WireMockSupport {
     }*/
 
     succeed
+  }
+
+  "findUnappliedPaymentsByAuditRecord" should "not use the same payment for multiple invoices" in {
+    val paymentService = PaymentService[IO](config)
+
+    wireMockServer.stubFor(
+      WireMock.get(urlPathEqualTo("/query"))
+        .withQueryParam("query", equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-05-01' Order By TxnDate")) // query date is 2 days before TxDate
+        .willReturn(okJson(Resources.Customer845.customer845UnappliedPaymentJson))
+    )
+
+    wireMockServer.stubFor(
+      WireMock.get(urlPathEqualTo("/query"))
+        .withQueryParam("query", equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-01-01' Order By TxnDate"))
+        .willReturn(okJson(Resources.Customer845.customer845UnappliedPaymentJson))
+    )
+
+    val paymentsMap = List(auditRecordR1961, auditRecordR1870).flatMap(_.logs)
+      .distinct // there are indeed duplicates
+      .filterNot(_.what.eventType.contains(DELETE))
+      .groupBy(_.what.id)
+      .view.mapValues(_.sortBy(record => record.when.createdDate.toInstant))
+      .toMap
+
+    val invoices = {
+      List(
+        InvoiceWithAuditId(
+          invoice = Some(invoice39542), auditId = AuditId("8140")
+        ),
+        InvoiceWithAuditId(
+          invoice = Some(invoice39608), auditId = AuditId("8408")
+        )
+      )
+    }
+
+    val payments = UnappliedPaymentsProvider[IO](paymentService,paymentsMap).findUnappliedPaymentsByAuditRecord(invoices)
+
+    payments.asserting { result =>
+      val list1= result.head.payments
+      val list2 = result.last.payments
+
+      (list1 intersect list2).size shouldBe 0
+    }
   }
 
   it should "detect payments using audit records that have discounts" in {
@@ -1731,4 +1778,12 @@ object UnappliedPaymentsProviderSpec extends EitherValues {
 }""".as[AuditRecords].value
 
   val auditRecordsWithBalanceIncrease: AuditRecords = parser.parse(Resources.r_1815_auditJson).value.as[AuditRecords].value
+
+  val auditRecordR1961: AuditRecords = parser.parse(Resources.Customer845.r_1961_auditJson).value.as[AuditRecords].value
+
+  val auditRecordR1870: AuditRecords = parser.parse(Resources.Customer845.r_1870_auditJson).value.as[AuditRecords].value
+
+  val invoice39542: Invoice = parser.parse(Resources.Customer845.invoice39542Json).value.as[InvoiceResponse].value.Invoice
+
+  val invoice39608: Invoice = parser.parse(Resources.Customer845.invoice39608Json).value.as[InvoiceResponse].value.Invoice
 }
