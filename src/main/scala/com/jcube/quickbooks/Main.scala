@@ -143,7 +143,16 @@ object LinkPaymentsMain extends IOApp.Simple {
   private val linkUsingAuditRecords = choice == 1
 
   println("Run in DryRun mode? (y/n)")
-  private val dryRun = scala.io.StdIn.readLine().toLowerCase == "y"
+  private val dryRun = {
+    val input = scala.io.StdIn.readLine().trim.toLowerCase
+    input match {
+      case "y" | "yes" => true
+      case "n" | "no" => false
+      case other =>
+        println(s"Invalid input. $other")
+        exit()
+    }
+  }
 
   implicit val logger: Logger[IO] = Slf4jLogger.getLogger[IO]
 

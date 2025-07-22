@@ -2,7 +2,7 @@ package com.jcube.quickbooks.services
 
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, any, anyUrl, equalTo, okJson, urlPathEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, any, anyRequestedFor, anyUrl, equalTo, okJson, urlPathEqualTo}
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords}
@@ -45,12 +45,6 @@ class UnappliedPaymentsProviderSpec extends AsyncUnitSpec with WireMockSupport {
 
     wireMockServer.stubFor(
       WireMock.get(urlPathEqualTo("/query"))
-        .withQueryParam("query", equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-05-01' Order By TxnDate")) // query date is 2 days before TxDate
-        .willReturn(okJson(Resources.Customer845.customer845UnappliedPaymentJson))
-    )
-
-    wireMockServer.stubFor(
-      WireMock.get(urlPathEqualTo("/query"))
         .withQueryParam("query", equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-01-01' Order By TxnDate"))
         .willReturn(okJson(Resources.Customer845.customer845UnappliedPaymentJson))
     )
@@ -76,27 +70,38 @@ class UnappliedPaymentsProviderSpec extends AsyncUnitSpec with WireMockSupport {
     val payments = UnappliedPaymentsProvider[IO](paymentService,paymentsMap).findUnappliedPaymentsByAuditRecord(invoices)
 
     payments.asserting { result =>
+      WireMock.verify(
+        WireMock.getRequestedFor(urlPathEqualTo("/query"))
+          .withQueryParam("query", WireMock.equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-01-01' Order By TxnDate"))
+      )
+
+      WireMock.verify(0,
+        WireMock.getRequestedFor(urlPathEqualTo("/query"))
+          .withQueryParam("query", WireMock.equalTo("select * from Payment Where CustomerRef='845' and TxnDate >= '2018-05-01' Order By TxnDate"))
+      )
+
       val list1= result.head.payments
       val list2 = result.last.payments
 
-      (list1 intersect list2).size shouldBe 0
+      val sharedPayments = list1 intersect list2
+      sharedPayments.size shouldBe 0
     }
   }
 
   it should "detect payments using audit records that have discounts" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecordsWithDiscounts.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecordsWithDiscounts.logs))
 
     potentialPayments.map(_.amount) should contain theSameElementsAs List(300.00, 150.00)
   }
 
   it should "detect payments" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecords.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecords.logs))
 
     potentialPayments should not be empty
   }
 
   it should "detect payments when the balance increases" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecordsWithBalanceIncrease.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecordsWithBalanceIncrease.logs))
     val expectedPayments = List(
       AuditPayment(AuditId("7577"), 800.00, LocalDateTime.parse("2018-02-13T18:43:23")),
       AuditPayment(AuditId("7577"), 850.00, LocalDateTime.parse("2018-02-13T18:44:15")),
