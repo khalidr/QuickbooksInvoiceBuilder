@@ -34,7 +34,7 @@ trait UnappliedPaymentsProvider[F[_]] {
 3. find payments starting at the transaction date which add up to the balance
  */
 object UnappliedPaymentsProvider {
-  case class AuditPayment(id: AuditId, amount: Double, date: LocalDateTime)
+  case class PotentialPayment(id: AuditId, amount: Double, date: LocalDateTime) // potential payment detected from audit records
 
   // auditRecords are for a specific auditId
   def apply[F[_]: Async : MonadThrow: Parallel ](paymentService: PaymentService[F],
@@ -131,13 +131,13 @@ object UnappliedPaymentsProvider {
       }.map(_._2)*/
     }
 
-    private def findUnappliedPaymentsForInvoiceByAuditRecord(auditRecords: List[AuditRecord], unappliedPaymentsMap: Map[CustomerRef, List[Payment]], invoice: Invoice): F[(List[Payment], List[AuditPayment])] = {
+    private def findUnappliedPaymentsForInvoiceByAuditRecord(auditRecords: List[AuditRecord], unappliedPaymentsMap: Map[CustomerRef, List[Payment]], invoice: Invoice): F[(List[Payment], List[PotentialPayment])] = {
       for {
         // Get the invoice to check the balance
         invoiceDate <- invoice.TxnDate.map(_.pure[F]).getOrElse(GeneralError(s"TxnDate for ${invoice.Id} was empty").raiseError)
         unappliedPayments = unappliedPaymentsMap.getOrElse(invoice.CustomerRef, List.empty).filter(_.TxnDate.exists(_.isAfter(invoiceDate.minusDays(2)))) // again, allow a two-day window to catch payments
         paymentsAndPotentialPayments <- {
-          val potentialPayments = detectUnappliedPaymentsByBalance(auditRecords)
+          val potentialPayments = detectPaymentsFromAuditBalanceReductions(auditRecords)
           logger.info(s"Matched ${potentialPayments.size} potential for invoice ${invoice.Id.getOrElse("unknown")}. Potential payments: $potentialPayments ") >> (matchAuditPaymentsWithUnapplied(potentialPayments, unappliedPayments) -> potentialPayments).pure
         }
       } yield paymentsAndPotentialPayments
@@ -170,13 +170,13 @@ object UnappliedPaymentsProvider {
 
   // Filter payments using audit records
   // AuditREcords are sorted by createdDate
-  def detectUnappliedPaymentsByBalance(auditRecords: List[AuditRecord]): List[AuditPayment] = {
+  def detectPaymentsFromAuditBalanceReductions(auditRecords: List[AuditRecord]): List[PotentialPayment] = {
     // Sort auditRecords by createdDate (if not pre-sorted)
 
     val sortedRecords = auditRecords.sortBy(record => record.when.createdDate.toInstant)
 
     // Process auditRecords with foldLeft to detect payments
-    sortedRecords.foldLeft((List.empty[AuditPayment],Option.empty[Double], Option.empty[Double], Set.empty[Line])) {
+    sortedRecords.foldLeft((List.empty[PotentialPayment],Option.empty[Double], Option.empty[Double], Set.empty[Line])) {
       case ((acc, prevBal,lastReductionBal, appliedDiscounts), record) =>
 
         val transaction = record.what.entity.TRANSACTION
@@ -198,7 +198,7 @@ object UnappliedPaymentsProvider {
 
             if (!paymentIsDiscount) {
               // Create an AuditPayment and add it to the accumulator
-              AuditPayment(record.what.id, paymentAmount, auditDateTime) :: acc
+              PotentialPayment(record.what.id, paymentAmount, auditDateTime) :: acc
             } else {
               acc // Reduction due to discount, not payment
             }
@@ -225,31 +225,31 @@ object UnappliedPaymentsProvider {
     }._1.reverse // Reverse to maintain chronological order
   }
 
-  private def matchAuditPaymentsWithUnapplied(
-    potentialPayments: List[AuditPayment],
-    allUnappliedPayments: List[Payment]
+  def matchAuditPaymentsWithUnapplied(
+                                               potentialPayments: List[PotentialPayment],
+                                               allUnappliedPayments: List[Payment]
   ): List[Payment] = {
     // Match potential payments with unapplied payments
     // Filter customerUnappliedPayments to include only those matching detected payments
-    allUnappliedPayments.foldLeft(allUnappliedPayments, List.empty[Payment]) {
-      case ((remainingPayments, matchedPayments), unappliedPayment) =>
-        potentialPayments.find { detected =>
-          val detectedBigDecimal = BigDecimal(detected.amount)
-          val roundedDetectedAmount = if (detectedBigDecimal.scale > 2) detectedBigDecimal.setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble else detected.amount
+    potentialPayments.foldLeft((allUnappliedPayments, List.empty[Payment])) {
+      case ((remaining, acc), detected) =>
+        val detectedBigDecimal = BigDecimal(detected.amount)
+        val roundedDetectedAmount =
+          if (detectedBigDecimal.scale > 2) detectedBigDecimal.setScale(2, BigDecimal.RoundingMode.HALF_UP).toDouble
+          else detected.amount
 
+        remaining.find { unappliedPayment =>
           unappliedPayment.UnappliedAmt.contains(roundedDetectedAmount) &&
             unappliedPayment.MetaData.map(_.CreateTime).exists { date =>
               val paymentDate = date.toLocalDateTime.truncatedTo(ChronoUnit.MINUTES)
               val auditDate = detected.date.truncatedTo(ChronoUnit.MINUTES)
-              paymentDate == auditDate || (auditDate.isAfter(paymentDate) && paymentDate.isBefore(auditDate.plusMinutes(1))) // Allow for a 1-minute window
+              paymentDate == auditDate || (auditDate.isAfter(paymentDate) && paymentDate.isBefore(auditDate.plusMinutes(1)))
             }
         } match {
-          case Some(_) =>
-            // Found a match, add to matchedPayments and remove from remaining
-            (remainingPayments.filterNot(_.Id == unappliedPayment.Id), matchedPayments :+ unappliedPayment)
+          case Some(matched) =>
+            (remaining.filterNot(_.Id == matched.Id), acc :+ matched)
           case None =>
-            // No match, keep it in remaining
-            (remainingPayments, matchedPayments)
+            (remaining, acc)
         }
     }._2
   }

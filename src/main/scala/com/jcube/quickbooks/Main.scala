@@ -121,6 +121,9 @@ object LinkPaymentsMain extends IOApp.Simple {
   println("Enter customer Id to filter <press enter to process all>:")
   private val maybeCustomerId = Option(scala.io.StdIn.readLine())
 
+  println("Enter Year to filter <press enter to prcess all>:")
+  private val maybeYear = Option(scala.io.StdIn.readLine())
+
   println("Enter the path to the audit records json file <press enter to accept default location>:")
   private val jsonPathStr = scala.io.StdIn.readLine()
   private val auditRecordsJson:Path = if(jsonPathStr.trim.isEmpty || jsonPathStr.trim.isBlank) Paths.get("logs/auditlog_json.txt") else Paths.get(jsonPathStr)
@@ -176,7 +179,7 @@ object LinkPaymentsMain extends IOApp.Simple {
       }
       paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
       reportingLinesWithInvoices = reportLinesFilterdByDocNumbers.distinctBy(_.auditId).filter(_.success)
-      maybeInvoiceWithAuditIds <-
+      invoicesWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
           def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
             invoiceSvc.getByDocNumber(line.docNumber) // need to fetch the invoice by DocNumber since I goofed the initial run and didn't write the newly created invoiceId to the csv
@@ -195,12 +198,22 @@ object LinkPaymentsMain extends IOApp.Simple {
             } yield result
           }
         }
+      invoicesWithAuditIdsByDate =
+        maybeYear match {
+          case Some(year) if year.nonEmpty =>
+            invoicesWithAuditIds.filter { line =>
+              line.invoice.exists { inv =>
+                inv.TxnDate.exists(date => date.getYear == year.toInt)
+              }
+            }
+          case _ => invoicesWithAuditIds
+        }
       paymentService = PaymentService[IO](config)
       //paymentProvider = new UnappliedPaymentMatcherInterpreter(paymentService)
       auditRecords <- loadAuditRecords(auditRecordsJson, config.dateRange).liftTo[IO]
       paymentProvider = UnappliedPaymentsProvider(paymentService, auditRecords)
       paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
-      _ <- if(linkUsingAuditRecords) paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(maybeInvoiceWithAuditIds) else paymentLinker.linkPaymentsToInvoicesUsingBalanceAmount(maybeInvoiceWithAuditIds)
+      _ <- if(linkUsingAuditRecords) paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(invoicesWithAuditIdsByDate) else paymentLinker.linkPaymentsToInvoicesUsingBalanceAmount(invoicesWithAuditIds)
     } yield ()
 
   //"logs/auditlog_json.txt"

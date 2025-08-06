@@ -2,12 +2,13 @@ package com.jcube.quickbooks.services
 
 import cats.effect.IO
 import com.github.tomakehurst.wiremock.client.WireMock
-import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, any, anyRequestedFor, anyUrl, equalTo, okJson, urlPathEqualTo}
+import com.github.tomakehurst.wiremock.client.WireMock.{aResponse, any, anyRequestedFor, anyUrl, create, equalTo, okJson, urlPathEqualTo}
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.model.audit.{AuditRecord, AuditRecords}
-import com.jcube.quickbooks.model.online.{Invoice, InvoiceResponse, InvoiceWithAuditId}
-import com.jcube.quickbooks.services.UnappliedPaymentsProvider.AuditPayment
+import com.jcube.quickbooks.model.online.Payment.{NameValuePair, PaymentId}
+import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, InvoiceResponse, InvoiceWithAuditId, MetaData, Payment}
+import com.jcube.quickbooks.services.UnappliedPaymentsProvider.PotentialPayment
 import com.jcube.quickbooks.services.UnappliedPaymentsProviderSpec.{auditRecordR1870, auditRecordR1961, auditRecords, auditRecordsWithBalanceIncrease, auditRecordsWithDiscounts, invoice39542, invoice39608}
 import io.circe.generic.auto._
 import io.circe.literal.JsonStringContext
@@ -16,7 +17,7 @@ import io.circe.syntax.EncoderOps
 import org.scalatest.EitherValues
 import sttp.model.{HeaderNames, MediaType, StatusCode, Uri}
 
-import java.time.LocalDateTime
+import java.time.{LocalDateTime, ZonedDateTime}
 import scala.io.Source
 import scala.util.Using
 
@@ -89,25 +90,70 @@ class UnappliedPaymentsProviderSpec extends AsyncUnitSpec with WireMockSupport {
   }
 
   it should "detect payments using audit records that have discounts" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecordsWithDiscounts.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecordsWithDiscounts.logs))
 
     potentialPayments.map(_.amount) should contain theSameElementsAs List(300.00, 150.00)
   }
 
   it should "detect payments" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecords.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecords.logs))
 
     potentialPayments should not be empty
   }
 
   it should "detect payments when the balance increases" in {
-    val potentialPayments = UnappliedPaymentsProvider.detectUnappliedPaymentsByBalance(sortByCreatedDate(auditRecordsWithBalanceIncrease.logs))
+    val potentialPayments = UnappliedPaymentsProvider.detectPaymentsFromAuditBalanceReductions(sortByCreatedDate(auditRecordsWithBalanceIncrease.logs))
     val expectedPayments = List(
-      AuditPayment(AuditId("7577"), 800.00, LocalDateTime.parse("2018-02-13T18:43:23")),
-      AuditPayment(AuditId("7577"), 850.00, LocalDateTime.parse("2018-02-13T18:44:15")),
-      AuditPayment(AuditId("7577"), 780.00, LocalDateTime.parse("2018-02-13T18:45:06")),
+      PotentialPayment(AuditId("7577"), 800.00, LocalDateTime.parse("2018-02-13T18:43:23")),
+      PotentialPayment(AuditId("7577"), 850.00, LocalDateTime.parse("2018-02-13T18:44:15")),
+      PotentialPayment(AuditId("7577"), 780.00, LocalDateTime.parse("2018-02-13T18:45:06")),
     )
     potentialPayments should contain theSameElementsAs  expectedPayments
+  }
+
+  "matchAuditPaymentsWithUnapplied" should "not match unapplied payments multiple times" in {
+    val unappliedPayments = List(
+      createPayment(PaymentId("26150"), 250.0, ZonedDateTime.parse("2024-04-01T09:25:38-07:00")),
+      createPayment(PaymentId("26149"), 125.0, ZonedDateTime.parse("2024-04-01T09:25:38-07:00")),
+      createPayment(PaymentId("26148"), 125.0, ZonedDateTime.parse("2024-04-01T09:24:19-07:00")),
+      createPayment(PaymentId("26147"), 125.0, ZonedDateTime.parse("2024-04-01T09:22:35-07:00")),
+      createPayment(PaymentId("26151"), 125.0, ZonedDateTime.parse("2024-04-05T10:16:31-07:00")),
+    )
+    val potentialPaymentsFromAuditRecord = PotentialPayment(AuditId("25919"), 125.0, LocalDateTime.parse("2024-04-01T09:25:38"))
+
+    val matchingUnappliedPayments = UnappliedPaymentsProvider.matchAuditPaymentsWithUnapplied(List(potentialPaymentsFromAuditRecord), unappliedPayments)
+
+    matchingUnappliedPayments shouldBe unappliedPayments.filter(_.Id.value == "26149")
+  }
+
+  private def createPayment(id: PaymentId, unappliedAmount: Double, createDateTime: ZonedDateTime) = {
+    Payment(
+      ProjectRef = None,
+      CustomerRef = None,
+      DepositToAccountRef = None,
+      PaymentMethodRef = None,
+      PaymentRefNum = None,
+      PrivateNote = None,
+      TotalAmt = Some(unappliedAmount),
+      UnappliedAmt = Some(unappliedAmount),
+      ProcessPayment = None,
+      domain = None,
+      sparse = None,
+      Id = id,
+      SyncToken = None,
+      MetaData = Some(MetaData(
+        CreateTime = createDateTime,
+        LastModifiedByRef = None,
+        LastUpdatedTime = createDateTime
+      )),
+      TxnDate = None,
+      CurrencyRef = None,
+      Line = List(),
+      LinkedTxn = None,
+      TxnSource = None,
+      CreditCardPayment = None,
+      TaxExemptionRef = None
+    )
   }
 
   def sortByCreatedDate(records: List[AuditRecord]): List[AuditRecord] = {
@@ -1791,4 +1837,7 @@ object UnappliedPaymentsProviderSpec extends EitherValues {
   val invoice39542: Invoice = parser.parse(Resources.Customer845.invoice39542Json).value.as[InvoiceResponse].value.Invoice
 
   val invoice39608: Invoice = parser.parse(Resources.Customer845.invoice39608Json).value.as[InvoiceResponse].value.Invoice
+
+  //
+  // val invoice41918: Invoice = parser.parse(Resources.Custome).value.as[InvoiceResponse].value.Invoice
 }

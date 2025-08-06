@@ -49,4 +49,10 @@ object Resources {
       s.getLines().mkString("\n")
     }
   }
+
+  object Customer1738 {
+    lazy val r_4562_auditJson: String = Using.resource(Source.fromResource("customer1738/auditRecord_R4562.json")) { s =>
+      s.getLines().mkString("\n")
+    }
+  }
 }

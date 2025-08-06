@@ -1,0 +1,141 @@
+{
+  "QueryResponse": {
+    "Invoice": [
+      {
+        "AllowIPNPayment": false,
+        "AllowOnlinePayment": false,
+        "AllowOnlineCreditCardPayment": false,
+        "AllowOnlineACHPayment": false,
+        "domain": "QBO",
+        "sparse": false,
+        "Id": "41918",
+        "SyncToken": "0",
+        "MetaData": {
+          "CreateTime": "2024-12-04T16:36:53-08:00",
+          "LastUpdatedTime": "2024-12-04T16:36:53-08:00"
+        },
+        "CustomField": [
+          {
+            "DefinitionId": "1",
+            "Name": "P.O. Number",
+            "Type": "StringType"
+          }
+        ],
+        "DocNumber": "R:4562",
+        "TxnDate": "2024-03-06",
+        "CurrencyRef": {
+          "value": "USD",
+          "name": "United States Dollar"
+        },
+        "LinkedTxn": [],
+        "Line": [
+          {
+            "Id": "1",
+            "LineNum": 1,
+            "Description": "Recording - Ancient Magus Bride EP219 - Robin Callahan - WAS#14",
+            "Amount": 125.00,
+            "DetailType": "SalesItemLineDetail",
+            "SalesItemLineDetail": {
+              "ItemRef": {
+                "value": "334",
+                "name": "Studio A:Lab_TrackStdAHourly"
+              },
+              "UnitPrice": 125,
+              "Qty": 1,
+              "TaxCodeRef": {
+                "value": "NON"
+              }
+            }
+          },
+          {
+            "Amount": 125.00,
+            "DetailType": "SubTotalLineDetail",
+            "SubTotalLineDetail": {}
+          }
+        ],
+        "TxnTaxDetail": {
+          "TxnTaxCodeRef": {
+            "value": "3"
+          },
+          "TotalTax": 0,
+          "TaxLine": [
+            {
+              "Amount": 0,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "3"
+                },
+                "PercentBased": true,
+                "TaxPercent": 0.5,
+                "NetAmountTaxable": 0
+              }
+            },
+            {
+              "Amount": 0,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "5"
+                },
+                "PercentBased": true,
+                "TaxPercent": 0.5,
+                "NetAmountTaxable": 0
+              }
+            },
+            {
+              "Amount": 0,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "4"
+                },
+                "PercentBased": true,
+                "TaxPercent": 1,
+                "NetAmountTaxable": 0
+              }
+            },
+            {
+              "Amount": 0,
+              "DetailType": "TaxLineDetail",
+              "TaxLineDetail": {
+                "TaxRateRef": {
+                  "value": "2"
+                },
+                "PercentBased": true,
+                "TaxPercent": 6.25,
+                "NetAmountTaxable": 0
+              }
+            }
+          ]
+        },
+        "CustomerRef": {
+          "value": "1738",
+          "name": "Northwind Media"
+        },
+        "BillAddr": {
+          "Id": "2578",
+          "Line1": "4820 Wexford Park",
+          "Line2": "Suite #400",
+          "City": "Fairhaven",
+          "Country": "USA",
+          "CountrySubDivisionCode": "TX",
+          "PostalCode": "75204"
+        },
+        "DueDate": "2024-04-06",
+        "TotalAmt": 125.00,
+        "ApplyTaxAfterDiscount": false,
+        "PrintStatus": "NeedToPrint",
+        "EmailStatus": "NotSet",
+        "BillEmail": {
+          "Address": "accounts.payable@northwindmedia.com"
+        },
+        "Balance": 125.00
+      }
+    ],
+    "startPosition": 1,
+    "maxResults": 1,
+    "totalCount": 1
+  },
+  "time": "2025-08-02T18:21:46.310-07:00"
+}
