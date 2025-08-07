@@ -186,7 +186,7 @@ object LinkPaymentsMain extends IOApp.Simple {
               .flatMap(_.map(invoice => InvoiceWithAuditId(invoice.some, line.auditId)).map(_.pure[IO])
                 .getOrElse(GeneralError(s"Invoice with docNumber ${line.docNumber.value} and auditId ${line.auditId.value} not found.").raiseError[IO, InvoiceWithAuditId]))
               .recoverWith {
-                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, error = err, dryRun = dryRun) >>
+                case err => logger.warn(err)(s"Error getting invoice for audit record ${line.auditId}") >> paymentLinkerCsvLogger.logFailure(customer = line.customer, docNumber = line.docNumber, line.auditId, error = err, dryRun = dryRun) >>
                   IO.pure(InvoiceWithAuditId(None, line.auditId))
               }
 

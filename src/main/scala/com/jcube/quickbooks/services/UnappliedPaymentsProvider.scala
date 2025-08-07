@@ -85,13 +85,13 @@ object UnappliedPaymentsProvider {
                     invoice
                   ).map {
                     case (unappliedPayments, auditPayments) =>
-                      InvoiceWithUnappliedAndAuditPayments(invoice, unappliedPayments, auditPayments)
+                      InvoiceWithUnappliedAndAuditPayments(invoice, unappliedPayments, auditPayments, auditId)
                   }
                 }.sequence
 
                 maybeInvoiceWithPaymentsF.map { maybeInvoiceWithPayments =>
                   val updatedUnappliedPaymentsMap = maybeInvoiceWithPayments match {
-                    case Some(InvoiceWithUnappliedAndAuditPayments(invoice, usedUnappliedPayments, _)) =>
+                    case Some(InvoiceWithUnappliedAndAuditPayments(invoice, usedUnappliedPayments, _, _)) =>
                       val unusedPayments = remainingUnappliedPaymentMap(invoice.CustomerRef) diff usedUnappliedPayments
                       remainingUnappliedPaymentMap.updated(invoice.CustomerRef, unusedPayments)
                     case None => remainingUnappliedPaymentMap

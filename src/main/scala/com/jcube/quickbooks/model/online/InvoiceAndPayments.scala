@@ -1,5 +1,6 @@
 package com.jcube.quickbooks.model.online
 
+import com.jcube.quickbooks.model.audit.What.AuditId
 import com.jcube.quickbooks.services.UnappliedPaymentsProvider.PotentialPayment
 
 case class InvoiceAndPayments(invoice: Invoice, payments: List[Payment]) {
@@ -8,7 +9,7 @@ case class InvoiceAndPayments(invoice: Invoice, payments: List[Payment]) {
   val paymentsLinked: Boolean = payments.exists(_.isLinkedToInvoice)
 }
 
-case class InvoiceWithUnappliedAndAuditPayments(invoice: Invoice, payments: List[Payment], auditPayments: List[PotentialPayment]) {
+case class InvoiceWithUnappliedAndAuditPayments(invoice: Invoice, payments: List[Payment], auditPayments: List[PotentialPayment], auditId: AuditId) {
   private val totalPayments: Double = payments.flatMap(_.UnappliedAmt).sum
   val balancePaidInFull: Boolean = invoice.Balance.contains(totalPayments)
   val paymentsLinked: Boolean = payments.exists(_.isLinkedToInvoice)

@@ -57,7 +57,7 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
   def linkPaymentsToInvoicesUsingAuditRecord(invoicesWithAuditId: List[InvoiceWithAuditId]): F[List[InvoiceWithLinkedPayments]] =
     for {
       invoicesWithMatchingUnappliedPayments <- paymentsProvider.findUnappliedPaymentsByAuditRecord(invoicesWithAuditId)
-      paymentsLinkedToInvoices <- invoicesWithMatchingUnappliedPayments.traverse { case invoiceAndAuditPayments@InvoiceWithUnappliedAndAuditPayments(invoice, payments, _) =>
+      paymentsLinkedToInvoices <- invoicesWithMatchingUnappliedPayments.traverse { case invoiceAndAuditPayments@InvoiceWithUnappliedAndAuditPayments(invoice, payments, _, _) =>
         invoice.Id.map { invoiceId =>
             payments.traverse {
                 _.withLinkedInvoice(invoiceId)
@@ -66,7 +66,7 @@ class PaymentLinkerInterpreter[F[_] : Async : Parallel](
                 InvoiceWithLinkedPayments(invoice, linkedPayments).some
               }
           }.getOrElse(GeneralError(s"InvoiceId empty for invoice $invoice").raiseError[F, Option[InvoiceWithLinkedPayments]])
-          .flatTap(_ => csvLogger.log(invoiceAndAuditPayments, dryRun))
+          .flatTap { _ =>csvLogger.log(invoiceAndAuditPayments, dryRun)} // todo this should occur after successful update of payments
           .recoverWith {
             case error =>
               logger.warn(error)(s"Failed to link payments ${payments.map(_.Id)} to invoice ${invoice.Id.getOrElse("unknown")}, skipping this invoice.") >>
