@@ -8,6 +8,7 @@ import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line, DetailType => AuditDetailType}
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.Item.ItemId
+import com.jcube.quickbooks.model.online.Item.ItemType.Category
 import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, DiscountLine, Invoice, Item, ItemAccountRef, ItemRef, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRate, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
 import com.jcube.quickbooks.model.{AccountResponse, EmptyValue, GeneralError, MappingError, TaxCodeId}
 import com.jcube.quickbooks.reporting.RestoredItemsCsvLogger
@@ -25,15 +26,15 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
     val entity = auditRecord.what.entity
     val transaction = entity.TRANSACTION
 
-    def linesOfType(detailType: AuditDetailType) = transaction.toList.flatMap(_.lines.filter(_.detailType.contains(detailType)))
+    def linesOfType(detailType: AuditDetailType): List[Line] = transaction.toList.flatMap(_.lines.filter(_.detailType.contains(detailType)))
 
     val taxAuditLines = linesOfType(TAX)
     val discountAuditLines = linesOfType(DISCOUNT)
     val productAuditLines = transaction.toList.flatMap(_.lines.filter(_.`type`.contains(PRODUCT)))
 
     // todo potential optimization using parallel threads
-    val itemsIds = productAuditLines.flatMap(_.productId.map(ItemId.apply))
-    val itemsF = itemService.get(itemsIds).map(_.QueryResponse.Item)
+    val auditProductIds = productAuditLines.flatMap(_.productId)
+    val itemsF = getItems(auditProductIds)
     val invoiceItemLinesF = productAuditLines.map(buildSalesItemLine(_, itemsF)).sequence
     val discountLinesF = discountAuditLines.traverse(buildDiscountLine)
 
@@ -61,10 +62,24 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
       )
   }
 
+  /**
+   * Retrieves items based on the provided audit product IDs.
+   * It fetches the items and their categories, then retrieves items in those categories.
+   *
+   * @param auditProductIds List of product IDs from the audit record.
+   * @return A list of items including those in categories.
+   */
+  private def getItems(auditProductIds: List[String]): F[List[Item]] =
+    for {
+      items <- itemService.get(auditProductIds.map(ItemId.apply)).map(_.QueryResponse.Item)
+      categories = items.filter(_.Type.contains(Category))
+      itemsInCategories <- categories.traverse { category => itemService.getByCategory(category.Id) }.map(_.flatten)
+    } yield items.diff(categories) ++ itemsInCategories
+
   private[mappers] def buildSalesItemLine(auditLine: Line, itemsF: F[List[Item]]): F[InvoiceLine] = for {
     account <- auditLine.accountId.map(accountId => accountService.get(AccountId(accountId))).getOrElse(EmptyValue("AccountId", auditLine.id).raiseError)
     items <- itemsF
-    item <- auditLine.productId.flatMap(id => items.find(_.Id == ItemId(id))).map(_.pure).getOrElse(EmptyValue("ItemId", auditLine.id).raiseError)
+    item <- findItemByProductId(auditLine.productId, items).map(_.pure).getOrElse(EmptyValue("ItemId", auditLine.id).raiseError)
     activeItem <-
       if (!item.Active)
         itemService.update(item.copy(Active = true))
@@ -82,6 +97,20 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
       SalesItemLineDetail = buildSalesLineDetail(auditLine, account, activeItem),
       Description = auditLine.description
     )
+
+  /**
+     * Finds an item in the provided list by matching the given audit product ID.
+     * It checks both the item's ID and its parent reference for a match.
+     *
+     * @param auditProductId Optional product ID from the audit line.
+     * @param items List of items to search.
+     * @return An Option containing the matching Item, if found.
+     */
+  private def findItemByProductId(auditProductId: Option[String], items: List[Item]): Option[Item] = {
+    auditProductId.flatMap { productId =>
+      items.find(item => (item.Id == ItemId(productId) && !item.Type.contains(Category)) || item.ParentRef.exists(_.value == ItemId(productId)))
+    }
+  }
 
   private[mappers] def buildTaxLine(taxAuditLine: Line, transactionId: String, maybeTaxCodeId: Option[TaxCodeId]): F[TaxLine] =
     taxAuditLine.taxRateId.traverse { rateId =>

@@ -1,6 +1,8 @@
 package com.jcube.quickbooks.model.online
 
-import com.jcube.quickbooks.model.online.Item.ItemId
+import com.jcube.quickbooks.model.online.Item.{ItemId, ItemType}
+import com.jcube.quickbooks.model.safeEnumCirceDecoder
+import enumeratum._
 import io.circe.generic.semiauto.{deriveDecoder, deriveEncoder}
 import io.circe.{Decoder, Encoder, Json}
 import io.estatico.newtype.macros.newtype
@@ -24,20 +26,22 @@ case class Item(
                  Description: Option[String],
                  Active: Boolean,
                  FullyQualifiedName: String,
-//                 Taxable: Boolean,
-//                 UnitPrice: Double,
-//                 Type: Option[String],
+                 //                 Taxable: Boolean,
+                 //                 UnitPrice: Double,
+                 Type: Option[ItemType],
                  IncomeAccountRef: Option[IncomeAccountRef],
-//                 PurchaseDesc: Option[String],
-//                 PurchaseCost: Double,
-                ExpenseAccountRef: Option[ExpenseAccountRef],
-//                 TrackQtyOnHand: Boolean,
-//                 DeferredRevenue: Option[Boolean],
-//                 domain: String,
+                 //                 PurchaseDesc: Option[String],
+                 //                 PurchaseCost: Double,
+                 ExpenseAccountRef: Option[ExpenseAccountRef],
+                 //                 TrackQtyOnHand: Boolean,
+                 //                 DeferredRevenue: Option[Boolean],
+                 //                 domain: String,
+                 ParentRef: Option[ParentRef],
                  sparse: Boolean,
                  Id: ItemId,
                  SyncToken: String
                )
+
 
 object Item {
   implicit val encoder: Encoder[Item] = deriveEncoder
@@ -46,8 +50,21 @@ object Item {
   @newtype case class ItemId(value: String)
 
   object ItemId {
-    implicit val encoder: Decoder[ItemId] = Decoder.instance{_.as[String].map(ItemId.apply)}
+    implicit val encoder: Decoder[ItemId] = Decoder.instance {
+      _.as[String].map(ItemId.apply)
+    }
     implicit val decoder: Encoder[ItemId] = (a: ItemId) => Json.fromString(a.value)
+  }
+
+  sealed trait ItemType extends EnumEntry
+
+  object ItemType extends Enum[ItemType] with CirceEnum[ItemType] {
+    case object Category extends ItemType
+
+    case class Other(value: String) extends ItemType
+
+    override implicit val circeDecoder: Decoder[ItemType] = safeEnumCirceDecoder(ItemType, Other.apply)
+    val values: IndexedSeq[ItemType] = findValues
   }
 }
 
@@ -75,6 +92,13 @@ object ItemsResponse {
   implicit val decoder: Decoder[ItemsResponse] = deriveDecoder
 
 
+}
+
+case class ParentRef(value: ItemId, name: String)
+
+object ParentRef {
+  implicit val encoder: io.circe.Encoder[ParentRef] = deriveEncoder
+  implicit val decoder: io.circe.Decoder[ParentRef] = deriveDecoder
 }
 
 

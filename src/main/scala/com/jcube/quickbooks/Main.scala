@@ -80,7 +80,7 @@ object FromFileMain extends IOApp.Simple {
     } yield ()
 }
 
-object FromInvoiceCsv extends IOApp.Simple {
+object FromInvoiceCsv extends IOApp.Simple with BaseMain {
 
   println("Enter invoice csv file path:")
   private val pathStr = scala.io.StdIn.readLine()
@@ -90,6 +90,9 @@ object FromInvoiceCsv extends IOApp.Simple {
     println(s"file $path does not exist")
     exit()
   }
+
+  println("Run in DryRun mode? (y/n)")
+  private val dryRun = readDryRunOption
 
   override def run: IO[Unit] =
     for {
@@ -101,11 +104,11 @@ object FromInvoiceCsv extends IOApp.Simple {
       auditService = AuditRecordService[IO](config, csvLogger)
       taxCodeService = TaxCodeService[IO](config)
       taxRateService = TaxRateService[IO](config)
-      _ <- InvoiceETL.forInvoiceCsvFile(path, config, itemSvc, accountSvc, invoiceSvc, taxCodeService, taxRateService, auditService, csvLogger, None).run()
+      _ <- InvoiceETL.forInvoiceCsvFile(path, config, itemSvc, accountSvc, invoiceSvc, taxCodeService, taxRateService, auditService, csvLogger, None, dryRun).run()
     } yield ()
 }
 
-object LinkPaymentsMain extends IOApp.Simple {
+object LinkPaymentsMain extends IOApp.Simple with BaseMain {
   println("This program will link payments to invoices based on the invoice csv file provided.")
   println("Enter invoice csv file path <press enter for the default> :")
 
@@ -121,7 +124,7 @@ object LinkPaymentsMain extends IOApp.Simple {
   println("Enter customer Id to filter <press enter to process all>:")
   private val maybeCustomerId = Option(scala.io.StdIn.readLine())
 
-  println("Enter Year to filter <press enter to prcess all>:")
+  println("Enter Year to filter <press enter to process all>:")
   private val maybeYear = Option(scala.io.StdIn.readLine())
 
   println("Enter the path to the audit records json file <press enter to accept default location>:")
@@ -146,16 +149,7 @@ object LinkPaymentsMain extends IOApp.Simple {
   private val linkUsingAuditRecords = choice == 1
 
   println("Run in DryRun mode? (y/n)")
-  private val dryRun = {
-    val input = scala.io.StdIn.readLine().trim.toLowerCase
-    input match {
-      case "y" | "yes" => true
-      case "n" | "no" => false
-      case other =>
-        println(s"Invalid input. $other")
-        exit()
-    }
-  }
+  private val dryRun = readDryRunOption
 
   implicit val logger: Logger[IO] = Slf4jLogger.getLogger[IO]
 
@@ -178,7 +172,7 @@ object LinkPaymentsMain extends IOApp.Simple {
         case _ => reportLinesFilteredByCustomer
       }
       paymentLinkerCsvLogger = PaymentLinkerCsvLogger[IO]()
-      reportingLinesWithInvoices = reportLinesFilterdByDocNumbers.distinctBy(_.auditId).filter(_.success)
+      invoiceReportLines = reportLinesFilterdByDocNumbers.distinctBy(_.auditId).filter(_.success)
       invoicesWithAuditIds <-
         Semaphore[IO](4).flatMap { sem =>
           def fn(line: InvoiceReportLine): IO[InvoiceWithAuditId] =
@@ -190,7 +184,7 @@ object LinkPaymentsMain extends IOApp.Simple {
                   IO.pure(InvoiceWithAuditId(None, line.auditId))
               }
 
-          reportingLinesWithInvoices.parTraverse { line =>
+          invoiceReportLines.parTraverse { line =>
             for {
               _ <- sem.acquire
               result <- fn(line)
@@ -351,26 +345,19 @@ object LoadInvoicesFromFile extends IOApp.Simple {
     } yield ()
 }
 
-//object SaveAuditLogsForInvoices extends IOApp.Simple {
-//
-//  override def run: IO[Unit] = {
-//    for {
-//      config <- Config.load().liftTo[IO]
-//      reportLines <- ParseInvoiceCsv[IO](Paths.get("logs/run_december_4/invoices.both_runs_filtered.csv"))
-//      auditService = AuditRecordService[IO](config, new NoopInvoiceLogger)
-//      invoiceIds = reportLines.flatMap(_.invoiceId) // invoiceIds are used as the auditIds
-//      auditIds = invoiceIds.map(invId => AuditId(invId.value))
-//      auditRecords <- auditService.getAuditRecords(AuditIds(None, auditIds), config.dateRange.upperBound).map(_._2)
-//    } yield {
-//      val destination = Paths.get("logs/run_december_4/all_audit_records.log")
-//      println(s"Writing ${auditRecords.size} audit records to $destination")
-//      auditRecords.map { auditLogs =>
-//        /*val jsonString = auditLogs.asJson.noSpaces
-//        Files.write(destination, jsonString.getBytes)*/
-//      }
-//    }
-//  }
-//}
+trait BaseMain {
+  def readDryRunOption: Boolean = {
 
+    val input = scala.io.StdIn.readLine().trim.toLowerCase
+    input match {
+      case "y" | "yes" => true
+      case "n" | "no" => false
+      case other =>
+        println(s"Invalid input. $other")
+        exit()
+    }
+
+  }
+}
 
 

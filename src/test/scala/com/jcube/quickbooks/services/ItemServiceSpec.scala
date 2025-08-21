@@ -188,6 +188,15 @@ class ItemServiceSpec extends AsyncUnitSpec with WireMockSupport {
       r.size shouldBe 3
     }
   }
+
+  it should "fetch Items by category" ignore {
+    val cfg = Config.load().value
+    val itemService = ItemService[IO](cfg)
+
+    for {
+      items <- itemService.getByCategory(ItemId("451"))
+    } yield items should not be empty
+  }
 }
 
 

@@ -291,7 +291,12 @@ object UnappliedPaymentsProvider {
             _ <- logger.debug(s"Partial payments applied: ${invoicesWithPartialPayments.map(x => s"invoice: ${x.invoice.Id}, balance: ${x.invoice.Balance}, total payments: ${x.payments.map(_.UnappliedAmt.getOrElse(0.0)).sum} ")}")
           } yield {
 
-            invoicesWithFullPayments ++ invoicesWithPartialPayments
+            val invoiceAndPaymentList = invoicesWithFullPayments ++ invoicesWithPartialPayments
+
+            // fill in with those invoices not paid
+            val invoicesWithNoPayments = invoices.diff(invoiceAndPaymentList.map(_.invoice)).map(invoice => InvoiceAndPayments(invoice, List.empty))
+
+            invoiceAndPaymentList ++ invoicesWithNoPayments
           }
       }.map(_.flatten)
     }
