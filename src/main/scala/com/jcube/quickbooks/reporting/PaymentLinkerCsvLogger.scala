@@ -12,7 +12,7 @@ import org.typelevel.log4cats.slf4j.Slf4jLogger
 import java.nio.file.{Path, Paths}
 import java.time.LocalDate
 
-class PaymentLinkerCsvLogger[F[_] : Async](logger: Logger[F]) extends CsvLogger {
+class PaymentLinkerCsvLogger[F[_]](logger: Logger[F]) extends CsvLogger {
 
   writeHeader(CsvFilePath, Header)
 
@@ -84,13 +84,13 @@ class PaymentLinkerCsvLogger[F[_] : Async](logger: Logger[F]) extends CsvLogger 
     // Min Payment Date,
     // Max Payment Date,
     // Payment 6+ months old
-
+import com.jcube.quickbooks.reporting._
     logger.debug(
     s"${
       s"$CustomerUrlPrefix=${customer.value}"}," +
       s"${docNumber.value}," +
-      s"${invoice.flatMap(_.Id.map(id => s"$InvoiceUrlPrefix=$id")).getOrElse("")}," +
-      s"${auditRecordId.map(toAuditUrl).getOrElse("")}," +
+      s"${invoice.flatMap(_.invoiceUrl).getOrElse("")}," +
+      s"${auditRecordId.map(_.toAuditUrl).getOrElse("")}," +
       s"${payments.map(toPaymentUrl).mkString(" ")}," +
       s"${balanceReductionsInAuditRecord.map(payment => s"${payment.date} ${payment.amount}").mkString(";")},"+
       s"${paymentAmounts.mkString(";")}," +

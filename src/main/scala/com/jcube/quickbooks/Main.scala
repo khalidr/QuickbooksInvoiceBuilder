@@ -1,19 +1,25 @@
 package com.jcube.quickbooks
 
+import cats.Parallel
+import cats.effect.kernel.Async
 import cats.effect.std.Semaphore
 import cats.effect.{IO, IOApp}
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxApplyOps, catsSyntaxFlatMapOps, catsSyntaxOptionId, catsSyntaxParallelTraverse1, toFlatMapOps, toFunctorOps, toTraverseOps}
 import cats.syntax.either._
+import com.jcube.quickbooks.Prompts.readDryRunOption
 import com.jcube.quickbooks.model.audit.AuditRecord
 import com.jcube.quickbooks.model.audit.AuditRequest.DateRange
 import com.jcube.quickbooks.model.audit.AuditRequest.EventType.DELETE
 import com.jcube.quickbooks.model.audit.Transaction.CustomerId
 import com.jcube.quickbooks.model.audit.What.AuditId
+import com.jcube.quickbooks.model.online.Invoice.DocNumber
+import com.jcube.quickbooks.model.online.Payment.PaymentId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId, TxnType}
 import com.jcube.quickbooks.model.{AppError, Config, GeneralError}
 import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
-import com.jcube.quickbooks.reporting.{InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.reporting.{DeleteInvoicesCsvLogger, InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv, PaymentLinkerCsvLogger}
 import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.generic.auto._
 import io.circe.parser
 import io.circe.syntax.EncoderOps
@@ -112,9 +118,9 @@ object LinkPaymentsMain extends IOApp.Simple with BaseMain {
   println("This program will link payments to invoices based on the invoice csv file provided.")
   println("Enter invoice csv file path <press enter for the default> :")
 
-  private val defaultPath = "logs/run_december_4/invoices.all_restored.csv"
+
   private val pathStr = scala.io.StdIn.readLine()
-  private val path = Paths.get(if(pathStr.isBlank)defaultPath else pathStr)
+  val path: Path = Prompts.restoredInvoicesPath(pathStr)
 
   if (!path.toFile.exists()) {
     println(s"file $path does not exist")
@@ -129,7 +135,7 @@ object LinkPaymentsMain extends IOApp.Simple with BaseMain {
 
   println("Enter the path to the audit records json file <press enter to accept default location>:")
   private val jsonPathStr = scala.io.StdIn.readLine()
-  private val auditRecordsJson:Path = if(jsonPathStr.trim.isEmpty || jsonPathStr.trim.isBlank) Paths.get("logs/auditlog_json.txt") else Paths.get(jsonPathStr)
+  private val auditRecordsJson: Path = if (jsonPathStr.trim.isEmpty || jsonPathStr.trim.isBlank) Paths.get("logs/auditlog_json.txt") else Paths.get(jsonPathStr)
 
   println("filter docNumbers in the csv file <enter file name or press enter to skip>:")
   private val filterDocNumbersFile = scala.io.StdIn.readLine().trim match {
@@ -207,7 +213,7 @@ object LinkPaymentsMain extends IOApp.Simple with BaseMain {
       auditRecords <- loadAuditRecords(auditRecordsJson, config.dateRange).liftTo[IO]
       paymentProvider = UnappliedPaymentsProvider(paymentService, auditRecords)
       paymentLinker = PaymentLinker(paymentService, paymentProvider, dryRun, paymentLinkerCsvLogger)
-      _ <- if(linkUsingAuditRecords) paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(invoicesWithAuditIdsByDate) else paymentLinker.linkPaymentsToInvoicesUsingBalanceAmount(invoicesWithAuditIds)
+      _ <- if (linkUsingAuditRecords) paymentLinker.linkPaymentsToInvoicesUsingAuditRecord(invoicesWithAuditIdsByDate) else paymentLinker.linkPaymentsToInvoicesUsingBalanceAmount(invoicesWithAuditIds)
     } yield ()
 
   //"logs/auditlog_json.txt"
@@ -234,7 +240,118 @@ object LinkPaymentsMain extends IOApp.Simple with BaseMain {
   }
 }
 
-object UnlinkPaymentsFromInvoices extends IOApp.Simple {
+//Remove the invalid invoices that have a restored counterpart in the system
+object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
+  println("This will remove non-restored invoices that have the same DocNumber (minus the 'R' prefix) as restored invoices.")
+  println("Enter invoice csv file path <or press enter to accept the default> :")
+  private val pathStr = scala.io.StdIn.readLine()
+  private val path = Prompts.restoredInvoicesPath(pathStr)
+
+  println("Enter Year to filter <press enter to process all>:")
+  private val maybeYear = Option(scala.io.StdIn.readLine())
+
+  private val dryRun = readDryRunOption
+
+  override def run: IO[Unit] =
+    for {
+      config <- Config.load().liftTo[IO]
+      logger = getLogger[IO]
+      reportLines <- ParseInvoiceCsv[IO](path)
+      invoiceSvc = InvoiceService[IO](config)
+      reportingLinesWithInvoices = reportLines.filter(_.success).distinctBy(_.docNumber)
+      _ <- logger.debug(s"Total restored invoices in the csv file: ${reportingLinesWithInvoices.size}")
+      source = Source.fromFile("./logs/remove_nexodus_invoices/ignore_docNums.txt")
+      ignoreDocNumbers = Using.resource(source) {
+        _.getLines().toList.map(_.trim).filter(_.nonEmpty).map(Invoice.DocNumber(_))
+      }
+      docNumbers = reportingLinesWithInvoices.map(line => line.docNumber).distinct.filterNot(docNum => ignoreDocNumbers.contains(docNum))
+      _ <- logger.debug(s"Total restored invoices to process (excluding ignored ones): ${docNumbers.size}")
+      csvLogger = getCsvLogger[IO]
+      listOfInvoices <- fetchInvoicesByDoc(docNumbers, invoiceSvc, csvLogger, logger)
+      filteredByYear = {
+        maybeYear match {
+          case Some(year) if year.nonEmpty =>
+            listOfInvoices.filter { case Invoices(_, toDelete) =>
+              toDelete.TxnDate.exists(date => date.getYear == year.toInt)
+            }
+          case _ => listOfInvoices
+        }
+      }
+      _ <- filteredByYear.traverse { case invs@Invoices(_, toDelete) =>
+        removeInvoiceAndPayments(invs, invoiceSvc, PaymentService[IO](config), dryRun, logger)
+          .flatTap(_ => csvLogger.log(invs, dryRun))
+          .handleErrorWith { err =>
+            logger.error(err)(s"Error removing invoice ${toDelete.DocNumber.value}") >>
+              csvLogger.logFailure(invs, dryRun, err)
+          }
+      }
+    } yield ()
+
+  /**
+   *
+   * Fetch both restored and invoice to delete
+   */
+  private def fetchInvoicesByDoc[F[_] : Async : Parallel](docNumbers: List[DocNumber], invoiceService: InvoiceService[F], csvLogger: DeleteInvoicesCsvLogger[F], logger: Logger[F]): F[List[Invoices]] = {
+    def fetch(restoredDocNumber: DocNumber) = {
+      val docNumberToDelete = restoredDocNumber.withoutMarker
+      for {
+        maybeRestored <- invoiceService.getByDocNumber(restoredDocNumber)
+        maybeToDelete <- invoiceService.getByDocNumber(docNumberToDelete)
+        restored <- maybeRestored.map(_.pure).getOrElse(GeneralError(s"Invoice with docNumber ${restoredDocNumber.value} was not found").raiseError)
+        toDelete <- maybeToDelete.map(_.pure).getOrElse(GeneralError(s"Invoice with docNumber ${docNumberToDelete.value} was not found").raiseError)
+      } yield Invoices(restored = restored, toDelete = toDelete)
+    }
+
+    docNumbers.safeParTraverse(3) { restoredDocNum =>
+      fetch(restoredDocNum).map(_.some)
+        .recoverWith {
+          case err => logger.warn(err)(s"Error getting fetching invoices by docNum $restoredDocNum") >> csvLogger.logFailure(restoredDocNum, dryRun, err) >> Option.empty[Invoices].pure
+        }
+    }.map(_.flatten)
+  }
+
+  private def getCsvLogger[F[_] : Async] = DeleteInvoicesCsvLogger[F]()
+
+  // note: we should only remove invoice if all payments are successfully removed first
+  private def removeInvoiceAndPayments[F[_] : Parallel : Async](invoices: Invoices,
+                                                                invoiceSvc: InvoiceService[F],
+                                                                paymentService: PaymentService[F],
+                                                                dryRun: Boolean,
+                                                                logger: Logger[F]): F[Unit] = {
+    for {
+      paymentsToDelete <- {
+        val paymentIds = invoices.toDelete.LinkedTxn.filter(_.TxnType == TxnType.Payment).map(_.TxnId).map(PaymentId.apply)
+        paymentService.get(paymentIds)
+      }
+      paymentDeletionResults <- paymentsToDelete.safeParTraverse(3) { payment =>
+        val toAttempt = (if (dryRun) ().pure else paymentService.delete(payment)) <* logger.info(s"Removed payment ${payment.Id} for invoice ${invoices.toDelete.DocNumber.value}.")
+
+        toAttempt.attempt.map {
+          case Right(_) => payment.Id.asRight[(AppError, PaymentId)]
+          case Left(err) => (err, payment.Id).asLeft[PaymentId]
+        }
+      }
+      _ <- {
+        if(paymentsToDelete.isEmpty || paymentDeletionResults.forall(_.isRight)) //if all payments were successfully removed (or there were none)
+          invoices.toDelete.Id match {
+            case Some(id) => {
+              if (dryRun) ().pure else invoiceSvc.delete(invoices.toDelete)
+            } <* logger.info(s"Removed invoice Id $id DocNum: ${invoices.toDelete.DocNumber.value}.")
+            case None => GeneralError(s"Invoice ID is empty for invoice ${invoices.toDelete.DocNumber.value}").raiseError[F, Unit] //almost guaranteed to not happen
+          }
+        else {
+          val msg = paymentDeletionResults.flatMap(_.swap.toOption.toList).map { case (err, paymentId) => s"PaymentId: ${paymentId.value} Error: ${err.getMessage}" }.mkString("; ")
+            GeneralError(s"Not removing invoice ${invoices.toDelete.DocNumber.value}. Payment deletion failure: $msg").raiseError[F, Unit]
+        }
+      }
+    } yield ()
+  }
+
+  case class Invoices(restored: Invoice, toDelete: Invoice)
+
+}
+
+object UnlinkPaymentsFromInvoices extends IOApp.Simple with BaseMain {
   println("This will unlink payments from invoices based on the provided invoice csv file.")
   println("Enter invoice csv file path:")
   private val pathStr = scala.io.StdIn.readLine()
@@ -245,27 +362,24 @@ object UnlinkPaymentsFromInvoices extends IOApp.Simple {
     exit()
   }
 
+
   override def run: IO[Unit] =
     for {
       config <- Config.load().liftTo[IO]
       reportLines <- ParseInvoiceCsv[IO](path)
       invoiceSvc = InvoiceService[IO](config)
       reportingLinesWithInvoices = reportLines.filter(_.success)
-      docNumbers = reportingLinesWithInvoices.map(_.docNumber).distinct
+      docNumbers = reportingLinesWithInvoices.map(_.docNumber.withoutMarker).distinct
       paymentService = PaymentService[IO](config)
-      invoices <- docNumbers.traverse { docNumber =>
-        invoiceSvc.getByDocNumber(docNumber).flatMap {
-          case Some(invoice) => IO.pure(invoice)
-          case None => GeneralError(s"Invoice with docNumber ${docNumber.value} not found.").raiseError[IO, Invoice]
-        }
-      }
+      logger = getLogger[IO]
+      invoices <- loadInvoicesByDocNumber(docNumbers, invoiceSvc, logger, (_, _) => IO.unit)
       _ <- paymentService.unlinkPaymentsFromInvoices(invoices)
       _ <- docNumbers.traverse { docNumber =>
         invoiceSvc.getByDocNumber(docNumber).flatMap {
           case Some(invoice) =>
-        invoice.LinkedTxn.filter(_.TxnType == TxnType.Payment).foreach { linkedTxn =>
-          println(s"There are still linked payments for invoice: ${invoice.DocNumber.value}, invoice : ${invoice.Id.getOrElse("N/A")}, linked payment: ${linkedTxn.TxnId}")
-        }
+            invoice.LinkedTxn.filter(_.TxnType == TxnType.Payment).foreach { linkedTxn =>
+              println(s"There are still linked payments for invoice: ${invoice.DocNumber.value}, invoice : ${invoice.Id.getOrElse("N/A")}, linked payment: ${linkedTxn.TxnId}")
+            }
 
             IO.pure(invoice)
           case None => GeneralError(s"Invoice with docNumber ${docNumber.value} not found.").raiseError[IO, Invoice]
@@ -276,6 +390,7 @@ object UnlinkPaymentsFromInvoices extends IOApp.Simple {
 
 object LoadInvoicesFromFile extends IOApp.Simple {
   private val years = List(2016, 2017)
+
   override def run: IO[Unit] =
     for {
       config <- Config.load().liftTo[IO]
@@ -346,8 +461,32 @@ object LoadInvoicesFromFile extends IOApp.Simple {
 }
 
 trait BaseMain {
-  def readDryRunOption: Boolean = {
+  def loadInvoicesByDocNumber[F[_] : Async : Parallel](docNumbers: List[DocNumber], invoiceSvc: InvoiceService[F], logger: Logger[F], csvLoggerErrorFn: (DocNumber, Throwable) => F[Unit]): F[List[Invoice]] =
+    docNumbers.safeParTraverse(4) { docNumber =>
+      invoiceSvc.getByDocNumber(docNumber).recoverWith {
+        case err => logger.warn(err)(s"Error getting invoice with DocNumber $docNumber") >> csvLoggerErrorFn(docNumber, err) >> Option.empty[Invoice].pure
+      }
+    }.map(_.flatten)
 
+  def getLogger[F[_] : Async]: Logger[F] = Slf4jLogger.getLogger[F]
+}
+
+object Prompts {
+  private val DefaultRestoredInvoicesPath = "logs/run_december_4/invoices.all_restored.csv"
+
+  def restoredInvoicesPath(pathStr: String): Path = {
+    val path = Paths.get(if (pathStr.isBlank) DefaultRestoredInvoicesPath else pathStr)
+
+    if (!path.toFile.exists()) {
+      println(s"file $path does not exist")
+      exit()
+    }
+
+    path
+  }
+
+  def readDryRunOption: Boolean = {
+    println("Run in DryRun mode? (y/n)")
     val input = scala.io.StdIn.readLine().trim.toLowerCase
     input match {
       case "y" | "yes" => true
@@ -356,7 +495,6 @@ trait BaseMain {
         println(s"Invalid input. $other")
         exit()
     }
-
   }
 }
 

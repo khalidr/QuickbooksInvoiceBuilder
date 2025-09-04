@@ -2,6 +2,7 @@ package com.jcube.quickbooks.model.online
 
 import cats.implicits.{catsSyntaxEitherId, catsSyntaxOptionId}
 import com.jcube.quickbooks.model.online.DetailType.Other
+import com.jcube.quickbooks.model.online.Invoice.DocNumber.DefaultMarker
 import com.jcube.quickbooks.model.online.Invoice.{AccountRef, DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.online.InvoiceQueryResponse.QueryResponse
 import com.jcube.quickbooks.model.safeEnumCirceDecoder
@@ -265,9 +266,16 @@ object Invoice {
 
   @newtype case class DocNumber(value: String) {
     def withMarker(marker: String): DocNumber = DocNumber(value.prependedAll(marker))
+    def withoutMarker(marker: String): DocNumber = {
+      if (value.startsWith(marker)) DocNumber(value.drop(marker.length))
+      else this
+    }
+    def withoutMarker:DocNumber = withoutMarker(DefaultMarker)
+    def withMarker:DocNumber = withMarker(DefaultMarker)
   }
 
   object DocNumber {
+    val DefaultMarker: String = "R:"
     implicit val decoder: Decoder[DocNumber] = (c: HCursor) => c.as[String].map(DocNumber.apply)
     implicit val encoder: Encoder[DocNumber] = (a: DocNumber) => Json.fromString(a.value)
   }
@@ -292,4 +300,26 @@ object InvoiceQueryResponse {
   implicit val decoder: Decoder[InvoiceQueryResponse] = deriveDecoder
   implicit val encoder: Encoder[InvoiceQueryResponse] = deriveEncoder
 
+}
+
+case class DeleteInvoiceRequest(Id: InvoiceId, SyncToken: String)
+
+object DeleteInvoiceRequest {
+  implicit val decoder: Decoder[DeleteInvoiceRequest] = deriveDecoder
+  implicit val encoder: Encoder[DeleteInvoiceRequest] = deriveEncoder
+}
+
+case class DeletedInvoiceResponseDetails(status: DeleteStatus, Id: InvoiceId)
+
+object DeletedInvoiceResponseDetails {
+  implicit val decoder: Decoder[DeletedInvoiceResponseDetails] = deriveDecoder
+  implicit val encoder: Encoder[DeletedInvoiceResponseDetails] = deriveEncoder
+}
+
+case class DeleteInvoiceResponse(Invoice: DeletedInvoiceResponseDetails, time: ZonedDateTime)
+
+object DeleteInvoiceResponse {
+
+  implicit val decoder: Decoder[DeleteInvoiceResponse] = deriveDecoder
+  implicit val encoder: Encoder[DeleteInvoiceResponse] = deriveEncoder
 }

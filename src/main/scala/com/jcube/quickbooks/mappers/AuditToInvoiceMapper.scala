@@ -7,6 +7,7 @@ import com.jcube.quickbooks.model.audit.DetailType.{DISCOUNT, TAX}
 import com.jcube.quickbooks.model.audit.TransactionLineType.PRODUCT
 import com.jcube.quickbooks.model.audit.{AuditRecord, Line, DetailType => AuditDetailType}
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
+import com.jcube.quickbooks.model.online.Invoice.DocNumber.DefaultMarker
 import com.jcube.quickbooks.model.online.Item.ItemId
 import com.jcube.quickbooks.model.online.Item.ItemType.Category
 import com.jcube.quickbooks.model.online.{BillEmail, CustomerRef, DetailType, DiscountLine, Invoice, Item, ItemAccountRef, ItemRef, SalesItemLine, SalesItemLineDetail, TaxLine, TaxLineDetail, TaxRate, TaxRateRef, TxnTaxDetail, Line => InvoiceLine}
@@ -44,9 +45,9 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
       taxLines <- taxAuditLines.map(buildTaxLine(_, transaction.id, productAuditLines.flatMap(_.taxCodeId).headOption)).sequence
       discountLines <- discountLinesF
       refNumber <- transaction.referenceNumber.map(_.pure).getOrElse(GeneralError(s"ReferenceNumber missing for ${transaction.id}").raiseError)
-    } yield
+    } yield {
       Invoice.create(
-        docNumber = DocNumber(refNumber).withMarker("R:"),
+        docNumber = DocNumber(refNumber).withMarker(DefaultMarker),
         line = invoiceLines ++ discountLines,
         customerRef =
           CustomerRef(
@@ -60,6 +61,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
         clientEmail = transaction.email.map(BillEmail.apply),
         txnDate = transaction.date
       )
+    }
   }
 
   /**

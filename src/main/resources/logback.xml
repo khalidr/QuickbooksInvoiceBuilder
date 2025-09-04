@@ -59,6 +59,21 @@
         </encoder>
     </appender>
 
+    <appender name="DeleteInvoiceCSV" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/delete_invoices.csv</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+            <fileNamePattern>logs/delete_invoices-%d{yyyy-MM-dd}.csv</fileNamePattern>
+            <maxHistory>30</maxHistory>
+        </rollingPolicy>
+        <triggeringPolicy class="ch.qos.logback.core.rolling.SizeBasedTriggeringPolicy">
+            <!-- Specify the maximum size of the log file before it rolls -->
+            <maxFileSize>20MB</maxFileSize>
+        </triggeringPolicy>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
     <appender name="RestoredItemsCSV" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>logs/restored-items.csv</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
@@ -95,6 +110,10 @@
 
     <logger name="com.jcube.quickbooks.reporting.PaymentLinkerCsvLogger" level="DEBUG" additivity="false">
         <appender-ref ref="InvoiceAndPaymentsCSV" />
+    </logger>
+
+    <logger name="com.jcube.quickbooks.reporting.DeleteInvoicesCsvLogger" level="DEBUG" additivity="false">
+        <appender-ref ref="DeleteInvoiceCSV" />
     </logger>
 
     <logger name="com.jcube.quickbooks.reporting.InvoiceCsvLogger" level="DEBUG" additivity="false">

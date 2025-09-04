@@ -203,6 +203,18 @@ class PaymentServiceSpec extends AsyncUnitSpec with WireMockSupport {
     }
   }
 
+  it should "fetch payments by a list of IDS" ignore {
+    val config = Config.load().value
+
+    val paymentIds = List("18156", "35045").map(PaymentId.apply)
+
+    val paymentService = PaymentService[IO](config)
+
+    paymentService.get(paymentIds).asserting {
+      _ should not be empty
+    }
+  }
+
 }
 
 

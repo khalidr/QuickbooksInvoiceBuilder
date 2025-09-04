@@ -100,3 +100,24 @@ object Payment {
   implicit val paymentDecoder: Decoder[Payment] = deriveDecoder
   implicit val paymentEncoder: Encoder[Payment] = deriveEncoder[Payment].mapJson(_.dropNullValues)
 }
+
+case class DeletePaymentRequest(Id: PaymentId, SyncToken: String)
+
+object DeletePaymentRequest {
+  implicit val encoder: Encoder[DeletePaymentRequest] = deriveEncoder[DeletePaymentRequest].mapJson(_.dropNullValues)
+  implicit val decoder: Decoder[DeletePaymentRequest] = deriveDecoder
+}
+
+case class DeletedPaymentResponseDetails(status: DeleteStatus, Id: PaymentId)
+
+object DeletedPaymentResponseDetails {
+  implicit val encoder: Encoder[DeletedPaymentResponseDetails] = deriveEncoder[DeletedPaymentResponseDetails].mapJson(_.dropNullValues)
+  implicit val decoder: Decoder[DeletedPaymentResponseDetails] = deriveDecoder
+}
+
+case class DeletePaymentResponse(Payment: DeletedPaymentResponseDetails, time: ZonedDateTime)
+
+object DeletePaymentResponse {
+  implicit val encoder: Encoder[DeletePaymentResponse] = deriveEncoder[DeletePaymentResponse].mapJson(_.dropNullValues)
+  implicit val decoder: Decoder[DeletePaymentResponse] = deriveDecoder
+}

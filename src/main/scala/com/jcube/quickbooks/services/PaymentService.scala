@@ -1,11 +1,12 @@
 package com.jcube.quickbooks.services
 
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
+import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps, toTraverseOps}
 import cats.{Applicative, Parallel}
-import com.jcube.quickbooks.model.Config
+import com.jcube.quickbooks.model.{Config, GeneralError}
+import com.jcube.quickbooks.model.online.DeleteStatus.Deleted
 import com.jcube.quickbooks.model.online.Payment.{PaymentId, PaymentLine, PaymentQueryKey, PaymentQueryResponse}
-import com.jcube.quickbooks.model.online.{CustomerRef, Invoice, Payment, PaymentResponse, TxnType}
+import com.jcube.quickbooks.model.online.{CustomerRef, DeletePaymentRequest, DeletePaymentResponse, Invoice, Payment, PaymentResponse, TxnType}
 import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.{Decoder, Encoder}
 import org.typelevel.log4cats.Logger
@@ -15,6 +16,8 @@ import java.time.LocalDate
 
 trait PaymentService[F[_]] {
   def get(id: PaymentId): F[PaymentResponse]
+
+  def get(ids: List[PaymentId]): F[List[Payment]]
 
   def query(key: PaymentQueryKey): F[PaymentQueryResponse]
 
@@ -30,6 +33,8 @@ trait PaymentService[F[_]] {
   def update(payments: List[Payment]): F[Unit]
 
   def unlinkPaymentsFromInvoices(invoices: List[Invoice]): F[Unit]
+
+  def delete(payment: Payment): F[Unit]
 }
 
 object PaymentService {
@@ -44,6 +49,20 @@ object PaymentService {
     override def get(id: PaymentId): F[PaymentResponse] = get(cfg.paymentUrl.addPath(id.value))
 
     override def update(updatedPayment: Payment): F[Unit] = post[Payment](updatedPayment, cfg.paymentUrl)
+
+    override def get(ids: List[PaymentId]): F[List[Payment]] = {
+      if (ids.isEmpty) {
+        Applicative[F].pure(List.empty)
+      } else {
+        val idsParam = ids.map(id => s"'${id.value}'").mkString(",")
+        val queryUrl = cfg.queryUrl
+          .withParams("query" -> s"select * from Payment Where Id IN ($idsParam)")
+
+        get[PaymentQueryResponse](queryUrl).map {
+          _.QueryResponse.toList.flatMap(_.Payment)
+        }
+      }
+    }
 
     override def query(key: PaymentQueryKey): F[PaymentQueryResponse] = {
       val queryUrl = cfg.queryUrl
@@ -98,6 +117,23 @@ object PaymentService {
           case None => logger.warn(s"Invoice ID is empty for invoice ${invoice.DocNumber.value}, skipping unlinking payments.") >> Applicative[F].unit
         }
       }.map(_.void)
+    }
+
+    override def delete(payment: Payment): F[Unit] = {
+      val url = config.paymentUrl.addParams("operation" -> "delete")
+
+      {
+        for {
+          syncToken <- payment.SyncToken
+        } yield {
+          post[DeletePaymentRequest, DeletePaymentResponse](DeletePaymentRequest(payment.Id, syncToken), url).flatMap { response =>
+            response.Payment.status match {
+              case Deleted => Applicative[F].unit
+              case other => GeneralError(s"Payment with id ${payment.Id.value} and syncToken $syncToken was not deleted: $other").raiseError[F, Unit]
+            }
+          }
+        }
+      }.getOrElse(Applicative[F].unit)
     }
   }
 }

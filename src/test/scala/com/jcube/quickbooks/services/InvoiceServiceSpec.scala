@@ -83,6 +83,20 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     j.as[Invoice].toOption should not be empty
   }
+
+  it should "delete an invoice" ignore {
+    val cfg = Config.load().value
+
+    val invoiceSvc = InvoiceService[IO](cfg)
+
+    for {
+      inv <- invoiceSvc.getByDocNumber(DocNumber("3697")).map(_.get)
+      _ <- invoiceSvc.delete(inv)
+      maybeInv <- invoiceSvc.getByDocNumber(DocNumber("3697"))
+    } yield {
+      maybeInv shouldBe empty
+    }
+  }
 }
 
 object InvoiceServiceSpec {
