@@ -1,13 +1,14 @@
 
 package com.jcube.quickbooks.services
 
-import cats.Applicative
+import cats.{Applicative, Parallel}
 import cats.effect.kernel.Async
-import cats.implicits.{catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, toFlatMapOps, toFunctorOps}
+import cats.implicits.{catsSyntaxApplicativeError, catsSyntaxApplicativeErrorId, catsSyntaxApplicativeId, catsSyntaxFlatMapOps, catsSyntaxOptionId, toFlatMapOps, toFunctorOps}
 import com.github.blemale.scaffeine.{Cache, Scaffeine}
 import com.jcube.quickbooks.model.online.Invoice.{DocNumber, InvoiceId}
 import com.jcube.quickbooks.model.online.{DeleteInvoiceRequest, DeleteInvoiceResponse, DeleteStatus, DeletedInvoiceResponseDetails, Invoice, InvoiceQueryResponse, InvoiceResponse}
 import com.jcube.quickbooks.model.{Config, GeneralError}
+import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.{Decoder, Encoder}
 import org.typelevel.log4cats.Logger
 import org.typelevel.log4cats.slf4j.Slf4jLogger
@@ -21,10 +22,12 @@ trait InvoiceService[F[_]] {
   def getByDocNumber(docNumber: DocNumber): F[Option[Invoice]]
 
   def delete(invoice: Invoice): F[Unit]
+
+  def fetchInvoicesByDoc(docNumbers: List[DocNumber], invoiceService: InvoiceService[F], csvErrorLogFn: (DocNumber, Throwable) => F[Unit]): F[List[Invoices]]
 }
 
 object InvoiceService {
-  def apply[F[_] : Async](cfg: Config)
+  def apply[F[_] : Async: Parallel](cfg: Config)
                          (implicit encoder: Encoder[Invoice], decoder: Decoder[InvoiceResponse]): InvoiceService[F] =
     new RestService[F] with InvoiceService[F] {
       implicit val logger: Logger[F] = Slf4jLogger.getLogger[F]
@@ -66,6 +69,31 @@ object InvoiceService {
           }
         }.getOrElse(().pure)
       }
+
+      /**
+       *
+       * Fetch both restored and invoice to delete
+       */
+      def fetchInvoicesByDoc(docNumbers: List[DocNumber], invoiceService: InvoiceService[F], csvErrorLogFn: (DocNumber, Throwable) => F[Unit]): F[List[Invoices]] = {
+        def fetch(restoredDocNumber: DocNumber) = {
+          val docNumberToDelete = restoredDocNumber.withoutMarker
+          for {
+            maybeRestored <- invoiceService.getByDocNumber(restoredDocNumber)
+            maybeToDelete <- invoiceService.getByDocNumber(docNumberToDelete)
+            restored <- maybeRestored.map(_.pure).getOrElse(GeneralError(s"Invoice with docNumber ${restoredDocNumber.value} was not found").raiseError)
+            toDelete <- maybeToDelete.map(_.pure).getOrElse(GeneralError(s"Invoice with docNumber ${docNumberToDelete.value} was not found").raiseError)
+          } yield Invoices(restored = restored, toDelete = toDelete)
+        }
+
+        docNumbers.safeParTraverse(3) { restoredDocNum =>
+          fetch(restoredDocNum).map(_.some)
+            .recoverWith {
+              case err => logger.warn(err)(s"Error getting fetching invoices by docNum $restoredDocNum") >> csvErrorLogFn(restoredDocNum, err) >> Option.empty[Invoices].pure
+            }
+        }.map(_.flatten)
+      }
     }
 }
+
+case class Invoices(restored: Invoice, toDelete: Invoice)
 

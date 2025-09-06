@@ -17,8 +17,8 @@ import com.jcube.quickbooks.model.online.Payment.PaymentId
 import com.jcube.quickbooks.model.online.{Invoice, InvoiceWithAuditId, TxnType}
 import com.jcube.quickbooks.model.{AppError, Config, GeneralError}
 import com.jcube.quickbooks.reporting.ParseInvoiceCsv.InvoiceReportLine
-import com.jcube.quickbooks.reporting.{DeleteInvoicesCsvLogger, InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv, PaymentLinkerCsvLogger}
-import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
+import com.jcube.quickbooks.reporting.{CompareInvoicesCsvLogger, DeleteInvoicesCsvLogger, InvoiceCsvLogger, LoadAuditRecords, ParseInvoiceCsv, PaymentLinkerCsvLogger}
+import com.jcube.quickbooks.services.{AccountService, AuditRecordService, InvoiceETL, InvoiceService, Invoices, ItemService, PaymentLinker, PaymentService, TaxCodeService, TaxRateService, UnappliedPaymentsProvider}
 import com.jcube.quickbooks.syntax.traversableSyntax
 import io.circe.generic.auto._
 import io.circe.parser
@@ -240,6 +240,54 @@ object LinkPaymentsMain extends IOApp.Simple with BaseMain {
   }
 }
 
+object CompareInvoices extends IOApp.Simple with BaseMain{
+  println("This will compare non-restored invoices that have the same DocNumber (minus the 'R' prefix) as restored invoices.")
+  println("Enter invoice csv file path <or press enter to accept the default> :")
+  private val pathStr = scala.io.StdIn.readLine()
+  private val path = Prompts.restoredInvoicesPath(pathStr)
+
+  println("Enter Year to filter <press enter to process all>:")
+  private val maybeYear = Option(scala.io.StdIn.readLine())
+
+  private def getCsvLogger[F[_] : Async] = CompareInvoicesCsvLogger[F]()
+
+  override def run: IO[Unit] =
+    for {
+      config <- Config.load().liftTo[IO]
+      logger = getLogger[IO]
+      reportLines <- ParseInvoiceCsv[IO](path)
+      invoiceSvc = InvoiceService[IO](config)
+      reportingLinesWithInvoices = reportLines.filter(_.success).distinctBy(_.docNumber)
+      _ <- logger.debug(s"Total restored doc Numbers in the csv file: ${reportingLinesWithInvoices.size}")
+      source = Source.fromFile("./logs/remove_nexodus_invoices/ignore_docNums.txt")
+      ignoreDocNumbers = Using.resource(source) {
+        _.getLines().toList.map(_.trim).filter(_.nonEmpty).map(Invoice.DocNumber(_))
+      }
+      docNumbers = reportingLinesWithInvoices.map(_.docNumber).distinct.filterNot(docNum => ignoreDocNumbers.contains(docNum))
+      _ <- logger.info(s"Number of restored doc numbers after docNumber exclusions: ${docNumbers.size}")
+      csvLogger = getCsvLogger[IO]
+      listOfInvoices <- invoiceSvc.fetchInvoicesByDoc(docNumbers, invoiceSvc, csvLogger.logFailure)
+      filteredByYear = {
+        maybeYear match {
+          case Some(year) if year.nonEmpty =>
+            listOfInvoices.filter { case Invoices(_, toDelete) =>
+              toDelete.TxnDate.exists(date => date.getYear == year.toInt)
+            }
+          case _ => listOfInvoices
+        }
+      }
+      _ <- logger.info(s"Number of restored doc numbers after filter by year ${filteredByYear.size}")
+      withConflictingAmounts = filteredByYear.filter { case Invoices(restored, toDelete) =>
+        restored.Balance != toDelete.Balance
+      }
+      _ <- logger.info(s"Total restored invoices with conflicting amounts: ${withConflictingAmounts.size}")
+      _ <- withConflictingAmounts.traverse { case Invoices(restored, toDelete) =>
+        logger.info(s"Restored invoice ${restored.DocNumber.value} (${restored.Id.getOrElse("N/A")}) has balance ${restored.Balance} but non-restored invoice (${toDelete.Id.getOrElse("N/A")}) has balance ${toDelete.Balance}") >>
+          csvLogger.log(restored, toDelete)
+      }
+    } yield ()
+}
+
 //Remove the invalid invoices that have a restored counterpart in the system
 object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
   println("This will remove non-restored invoices that have the same DocNumber (minus the 'R' prefix) as restored invoices.")
@@ -267,7 +315,7 @@ object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
       docNumbers = reportingLinesWithInvoices.map(line => line.docNumber).distinct.filterNot(docNum => ignoreDocNumbers.contains(docNum))
       _ <- logger.debug(s"Total restored invoices to process (excluding ignored ones): ${docNumbers.size}")
       csvLogger = getCsvLogger[IO]
-      listOfInvoices <- fetchInvoicesByDoc(docNumbers, invoiceSvc, csvLogger, logger)
+      listOfInvoices <- invoiceSvc.fetchInvoicesByDoc(docNumbers, invoiceSvc, csvLogger.logFailure(_, dryRun, _))
       filteredByYear = {
         maybeYear match {
           case Some(year) if year.nonEmpty =>
@@ -291,7 +339,7 @@ object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
    *
    * Fetch both restored and invoice to delete
    */
-  private def fetchInvoicesByDoc[F[_] : Async : Parallel](docNumbers: List[DocNumber], invoiceService: InvoiceService[F], csvLogger: DeleteInvoicesCsvLogger[F], logger: Logger[F]): F[List[Invoices]] = {
+  /*private def fetchInvoicesByDoc[F[_] : Async : Parallel](docNumbers: List[DocNumber], invoiceService: InvoiceService[F], csvLogger: DeleteInvoicesCsvLogger[F], logger: Logger[F]): F[List[Invoices]] = {
     def fetch(restoredDocNumber: DocNumber) = {
       val docNumberToDelete = restoredDocNumber.withoutMarker
       for {
@@ -308,7 +356,7 @@ object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
           case err => logger.warn(err)(s"Error getting fetching invoices by docNum $restoredDocNum") >> csvLogger.logFailure(restoredDocNum, dryRun, err) >> Option.empty[Invoices].pure
         }
     }.map(_.flatten)
-  }
+  }*/
 
   private def getCsvLogger[F[_] : Async] = DeleteInvoicesCsvLogger[F]()
 
@@ -346,8 +394,6 @@ object RemoveInvalidInvoices extends IOApp.Simple with BaseMain {
       }
     } yield ()
   }
-
-  case class Invoices(restored: Invoice, toDelete: Invoice)
 
 }
 

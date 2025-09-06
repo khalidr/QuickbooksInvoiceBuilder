@@ -2,10 +2,10 @@ package com.jcube.quickbooks.reporting
 
 import cats.effect.kernel.Async
 import cats.implicits.catsSyntaxOptionId
-import com.jcube.quickbooks.RemoveInvalidInvoices.Invoices
 import com.jcube.quickbooks.model.online.Invoice
 import com.jcube.quickbooks.model.online.Invoice.DocNumber
 import com.jcube.quickbooks.model.online.TxnType.Payment
+import com.jcube.quickbooks.services.Invoices
 import org.typelevel.log4cats.slf4j.Slf4jLogger
 
 import java.nio.file.Path
