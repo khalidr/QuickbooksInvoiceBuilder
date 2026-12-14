@@ -37,41 +37,13 @@ object UnappliedPaymentsProvider {
   case class PotentialPayment(id: AuditId, amount: Double, date: LocalDateTime) // potential payment detected from audit records
 
   // auditRecords are for a specific auditId
-  def apply[F[_]: Async : MonadThrow: Parallel ](paymentService: PaymentService[F],
+  def apply[F[_]: Async: Parallel ](paymentService: PaymentService[F],
                                       auditRecords: Map[AuditId, List[AuditRecord]]): UnappliedPaymentsProvider[F] = new UnappliedPaymentsProvider[F] {
     private val logger = Slf4jLogger.getLogger
     override def findUnappliedPaymentsByInvoiceBalance(invoices: List[InvoiceWithAuditId]): F[List[InvoiceAndPayments]] = detectUnappliedPaymentsForInvoicesUsingInvoiceBalance(invoices, paymentService, logger)
 
     override def findUnappliedPaymentsByAuditRecord(invoices: List[InvoiceWithAuditId]): F[List[InvoiceWithUnappliedAndAuditPayments]] = {
       val allUnappliedPaymentsMapF: F[Map[CustomerRef, List[Payment]]] = customerUnappliedPayments(invoices.flatMap(_.invoice))
-
-    /*  allUnappliedPaymentsMapF.flatMap { allUnnappliedPaymentsMap =>
-
-        invoices.foldLeft(allUnnappliedPaymentsMap, List.empty[InvoiceWithUnappliedAndAuditPayments]) {
-          case ((remainingUnappliedPaymentMap, processInvoiceWithPayments), InvoiceWithAuditId(maybeInvoice, auditId)) =>
-            def updatedUnappliedPaymentsMap(invoiceWithUnappliedAndAuditPayments: Option[InvoiceWithUnappliedAndAuditPayments]) = {
-              invoiceWithUnappliedAndAuditPayments match {
-                case Some(InvoiceWithUnappliedAndAuditPayments(invoice, usedUnappliedPayments, _)) =>
-                  val unusedPayments = remainingUnappliedPaymentMap(invoice.CustomerRef) diff usedUnappliedPayments
-                  remainingUnappliedPaymentMap.updated(invoice.CustomerRef, unusedPayments)
-                case None => remainingUnappliedPaymentMap
-              }
-            }
-
-              val x= for {
-                maybeInvoiceWithPayments <- maybeInvoice.map { invoice =>
-                  findUnappliedPaymentsForInvoiceByAuditRecord(auditRecords.getOrElse(auditId, List.empty), remainingUnappliedPaymentMap, invoice).map {
-                    case (unappliedPayments, auditPayments) => InvoiceWithUnappliedAndAuditPayments(invoice, unappliedPayments, auditPayments)
-                  }
-                }.sequence
-                updatedMap = updatedUnappliedPaymentsMap(maybeInvoiceWithPayments)
-                accumulatedResult = updatedMap -> (processInvoiceWithPayments ++ maybeInvoiceWithPayments.toList)
-              } yield accumulatedResult
-
-        }
-        ???
-      }*/
-
 
       val resultF: F[(Map[CustomerRef, List[Payment]], List[InvoiceWithUnappliedAndAuditPayments])] =
         allUnappliedPaymentsMapF.flatMap { allUnappliedPaymentsMap =>

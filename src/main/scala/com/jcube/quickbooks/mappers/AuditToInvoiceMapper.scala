@@ -71,7 +71,7 @@ class AuditToInvoiceMapper[F[_] : Async](accountService: AccountService[F],
    * @param auditProductIds List of product IDs from the audit record.
    * @return A list of items including those in categories.
    */
-  private def getItems(auditProductIds: List[String]): F[List[Item]] =
+    private def getItems(auditProductIds: List[String]): F[List[Item]] =
     for {
       items <- itemService.get(auditProductIds.map(ItemId.apply)).map(_.QueryResponse.Item)
       categories = items.filter(_.Type.contains(Category))

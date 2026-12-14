@@ -13,11 +13,11 @@ trait AccountService[F[_]] {
 
 object AccountService {
 
-  implicit private val cache: Cache[AccountId, AccountResponse] = Scaffeine().build[AccountId, AccountResponse]()
 
   def apply[F[_] : Async](cfg: Config)
-                         (implicit decoder: Decoder[AccountResponse]): AccountService[F] =
-    new RestService[F] with AccountService[F] {
+  (implicit decoder: Decoder[AccountResponse]): AccountService[F] =
+  new RestService[F] with AccountService[F] {
+    implicit private val cache: Cache[AccountId, AccountResponse] = Scaffeine().build[AccountId, AccountResponse]()
 
       override def config: Config = cfg
 

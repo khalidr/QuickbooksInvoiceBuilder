@@ -27,7 +27,7 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
 
     val invoice = invoiceResponseJson.as[InvoiceResponse].value.Invoice
 
-    InvoiceService[IO](config)(IO.asyncForIO, Invoice.encoder, InvoiceResponse.decoder).create(invoice).asserting { id =>
+    InvoiceService[IO](config).create(invoice).asserting { id =>
       id shouldBe invoiceId
     }
   }
@@ -53,7 +53,7 @@ class InvoiceServiceSpec extends AsyncUnitSpec with WireMockSupport {
       WireMock.get(urlPathMatching(".*" +config.queryUrl.pathSegments.toString+ ".*"))
         .willReturn(okJson(response)))
 
-    InvoiceService[IO](config)(IO.asyncForIO, Invoice.encoder, InvoiceResponse.decoder).getByDocNumber(DocNumber("R:123")).asserting { _ shouldBe empty}
+    InvoiceService[IO](config).getByDocNumber(DocNumber("R:123")).asserting { _ shouldBe empty}
   }
   it should "work" in {
 
