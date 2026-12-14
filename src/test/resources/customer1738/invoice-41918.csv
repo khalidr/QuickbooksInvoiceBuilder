@@ -1,0 +1,2 @@
+customer,auditRecord,docNumber,invoice,success,retry,errorMsg,timestamp
+https://qbo.intuit.com/app/customerdetail?nameId=1738,https://qbo.intuit.com/app/audithistory?txnId=25919,R:4562,https://qbo.intuit.com/app/invoice?txnId=invoiceId,true,,,2024-11-27 18:15:22.443

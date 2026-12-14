@@ -7,3 +7,8 @@
 *.iml
 *.sc
 *.log
+
+# local secrets / run artifacts (may contain PII)
+/src/main/resources/cookie
+/logs/
+.DS_Store
